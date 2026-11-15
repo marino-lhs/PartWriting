@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Part Writing</title>
+<script src="https://cdn.jsdelivr.net/npm/vexflow@3.0.9/releases/vexflow-min.js"></script>
+<style>
+  :root{
+    --accent:#3949ab; --accent-d:#283593; --ink:#1c1c1e; --muted:#666; --bg:#f4f5f9; --card:#fff;
+    --student:#1d5fd1; --sel:#e8710a; --ok:#1e8e3e; --bad:#d93025; --model:#0f7a5a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--accent);color:#fff}
+  header h1{font-size:1.2rem;margin:0;font-weight:650}
+  header .sub{font-size:.85rem;opacity:.85;flex:1}
+  header button{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.4)}
+  main{max-width:1200px;margin:0 auto;padding:12px}
+  .card{background:var(--card);border-radius:12px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:12px}
+  #prompt{font-size:.95rem;margin-bottom:6px}
+  #prompt b{color:var(--accent-d)}
+  #scoreWrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #scoreInner{position:relative;display:inline-block}
+  #score svg{display:block;user-select:none;-webkit-user-select:none;cursor:crosshair;touch-action:pan-x}
+  #rnLayer{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+  .rnin{position:absolute;pointer-events:auto;width:56px;height:27px;font:15px "Times New Roman",Georgia,serif;text-align:center;
+        border:1px solid #b9bccb;border-radius:6px;padding:0 2px;background:#fff;color:var(--student)}
+  .rnin:focus{outline:2px solid var(--sel);border-color:var(--sel)}
+  .rnin.ok{border-color:var(--ok);color:var(--ok);background:#eef8f0}
+  .rnin.bad{border-color:var(--bad);color:var(--bad);background:#fdf2f1}
+  button{font:inherit;font-size:.92rem;padding:7px 12px;border-radius:8px;border:1px solid #c9cbd6;background:#fff;color:var(--ink);cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.primary:hover{background:var(--accent-d)}
+  button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .row + .row{margin-top:8px}
+  .lbl{font-size:.8rem;color:var(--muted);min-width:58px}
+  .sep{width:1px;height:26px;background:#ddd;margin:0 4px}
+  #toolbar button{min-width:40px}
+  .rnbtn{min-width:48px;font-family:"Times New Roman",Georgia,serif;font-size:1.02rem;padding:5px 9px}
+  .stk{display:inline-flex;flex-direction:column;font-size:.62em;line-height:.95;vertical-align:middle;margin-left:1px}
+  #hint,#rnHint{font-size:.8rem;color:var(--muted);margin-top:6px}
+  #feedback:empty{display:none}
+  .scoreline{font-size:1.1rem;font-weight:650;margin-bottom:4px}
+  .breakdown{font-size:.85rem;color:var(--muted);margin-bottom:8px}
+  .issues{list-style:none;margin:0;padding:0}
+  .issues li{padding:5px 8px;border-left:3px solid var(--bad);background:#fdf2f1;margin:4px 0;border-radius:4px;font-size:.9rem;cursor:pointer}
+  .issues li.note{border-color:#f2a600;background:#fff8e6}
+  .issues li.good{border-color:var(--ok);background:#eef8f0;cursor:default}
+  .issues li .where{font-weight:600;margin-right:6px}
+  #session{font-size:.88rem}
+  dialog{border:none;border-radius:14px;padding:0;max-width:600px;width:calc(100% - 24px);box-shadow:0 10px 40px rgba(0,0,0,.3)}
+  dialog::backdrop{background:rgba(0,0,0,.35)}
+  .dlg-h{background:var(--accent);color:#fff;padding:12px 16px;font-weight:650}
+  .dlg-b{padding:14px 16px;max-height:72vh;overflow:auto}
+  .dlg-f{padding:10px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid #eee;flex-wrap:wrap}
+  fieldset{border:1px solid #e1e2ea;border-radius:10px;margin:0 0 10px;padding:8px 12px}
+  legend{font-size:.8rem;color:var(--muted);padding:0 4px}
+  fieldset label{display:inline-flex;align-items:center;gap:5px;margin:3px 12px 3px 0;font-size:.92rem}
+  .rnf label{font-family:"Times New Roman",Georgia,serif;font-size:1.05rem}
+  .small{color:#888;font-size:.8rem}
+  select{font:inherit;padding:4px 6px;border-radius:6px}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#333;color:#fff;padding:8px 14px;border-radius:8px;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none}
+  #toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Part Writing</h1>
+  <div class="sub" id="subtitle"></div>
+  <button id="settingsBtn">Settings</button>
+</header>
+<main>
+  <div class="card">
+    <div id="prompt"></div>
+    <div id="scoreWrap"><div id="scoreInner"><div id="score"></div><div id="rnLayer"></div></div></div>
+    <div class="row" id="toolbar" style="margin-top:8px">
+      <span class="lbl">Voice</span>
+      <button data-voice="0" title="Soprano (S)">S</button>
+      <button data-voice="1" title="Alto (A)">A</button>
+      <button data-voice="2" title="Tenor (T)">T</button>
+      <button data-voice="3" title="Bass">B</button>
+      <span class="sep"></span>
+      <button data-acc="-1" title="Flat (b)">♭</button>
+      <button data-acc="0" title="Natural (n)">♮</button>
+      <button data-acc="1" title="Sharp (#)">♯</button>
+      <span class="sep"></span>
+      <button data-move="1" title="Up a step (↑)">▲</button>
+      <button data-move="-1" title="Down a step (↓)">▼</button>
+      <button id="delBtn" title="Erase note (Delete)">Erase</button>
+      <span class="sep"></span>
+      <button data-nav="-1" title="Previous chord (←)">◀</button>
+      <button data-nav="1" title="Next chord (→)">▶</button>
+    </div>
+    <div id="rnArea"></div>
+    <div id="rnHint"></div>
+    <div id="hint"></div>
+  </div>
+
+  <div class="card row" id="actions">
+    <button class="primary" id="checkBtn">Check</button>
+    <button id="playBtn">▶ Play</button>
+    <button id="modelBtn">Show model answer</button>
+    <button id="clearBtn">Clear my work</button>
+    <span style="flex:1"></span>
+    <button class="primary" id="newBtn">New exercise</button>
+  </div>
+
+  <div class="card" id="feedback"></div>
+
+  <div class="card row" id="session">
+    <span id="sessionText">No exercises checked yet.</span>
+    <span style="flex:1"></span>
+    <button id="shareBtn">Share score</button>
+  </div>
+</main>
+
+<dialog id="settingsDlg">
+  <div class="dlg-h">Settings</div>
+  <div class="dlg-b">
+    <fieldset>
+      <legend>Exercise</legend>
+      <label><input type="radio" name="mode" value="sb"> Warm-up: figured bass + soprano given — write alto &amp; tenor</label><br>
+      <label><input type="radio" name="mode" value="fb"> AP Q5: figured bass — write soprano, alto &amp; tenor</label><br>
+      <label><input type="radio" name="mode" value="rn"> AP Q6: Roman numerals given — write all four voices</label>
+    </fieldset>
+    <fieldset id="haSet">
+      <legend>Harmonic analysis</legend>
+      <label><input type="radio" name="ha" value="bank"> Answer bank (buttons)</label>
+      <label><input type="radio" name="ha" value="type"> Type it</label>
+      <div class="small">Saved separately for each mode. Defaults: bank for the warm-up, typing for Q5.</div>
+    </fieldset>
+    <fieldset>
+      <legend>Keys</legend>
+      <label><input type="radio" name="keys" value="maj"> Major</label>
+      <label><input type="radio" name="keys" value="min"> Minor</label>
+      <label><input type="radio" name="keys" value="both"> Both</label><br>
+      <label>Key signatures up to
+        <select id="setAcc">
+          <option value="0">0 (C / a)</option><option value="1">1 ♯/♭</option><option value="2">2 ♯/♭</option>
+          <option value="3">3 ♯/♭</option><option value="4">4 ♯/♭</option><option value="5">5 ♯/♭</option>
+          <option value="6">6 ♯/♭</option><option value="7">7 ♯/♭</option>
+        </select></label>
+    </fieldset>
+    <fieldset>
+      <legend>Length and meter</legend>
+      <label>Chords <select id="setN"></select></label>
+      <label>Meter <select id="setTs"><option value="4">4/4</option><option value="3">3/4</option></select></label>
+    </fieldset>
+    <fieldset class="rnf" id="chordSet">
+      <legend>Chords that can appear (I and V are always on)</legend>
+    </fieldset>
+    <fieldset>
+      <legend>Root motion</legend>
+      <div class="small">By step (2nd)</div>
+      <span id="stepSet" class="rnf"></span><br>
+      <label>Most step progressions per exercise <select id="setStepMax"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+      <div class="small" style="margin-top:6px">By 3rd</div>
+      <span id="thirdSet" class="rnf"></span>
+      <div class="small">Same choices apply in minor (i–ii°, iv–V, VI–V…). Motion by 4th/5th is always on. Chords with vii°, secondary dominants and the deceptive cadence are not limited by these.</div>
+    </fieldset>
+    <fieldset>
+      <legend>Cadences (the final two chords)</legend>
+      <label><input type="checkbox" id="cadPac"> Perfect authentic (V–I, tonic in soprano)</label><br>
+      <label><input type="checkbox" id="cadIac"> Imperfect authentic (V–I, soprano does not end on tonic and/or either chord is in inversion)</label><br>
+      <label><input type="checkbox" id="cadHc"> Half (ends on V)</label>
+      <label><input type="checkbox" id="cadDc"> Deceptive (V–vi)</label>
+      <div class="small">If none is checked, exercises end with a perfect authentic cadence.</div>
+    </fieldset>
+    <fieldset>
+      <legend>Inversions and 6/4 chords</legend>
+      <label><input type="checkbox" id="setInv"> First inversions (needed for vii°6 and minor ii°6)</label><br>
+      <label><input type="checkbox" id="setCad"> Cadential 6/4</label>
+      <label><input type="checkbox" id="setPass"> Passing 6/4 (I–V<sup>6</sup><sub>4</sub>–I<sup>6</sup>, needs first inversions)</label>
+    </fieldset>
+    <fieldset class="rnf">
+      <legend>Seventh chords (inversions follow the first-inversion setting)</legend>
+      <label><input type="checkbox" id="set7V"> V7</label>
+      <label><input type="checkbox" id="set7ii"> ii7 / iiø7</label>
+      <label><input type="checkbox" id="set7vii"> viiø7 / vii°7</label>
+    </fieldset>
+    <fieldset class="rnf">
+      <legend>Secondary dominants</legend>
+      <label style="font-family:inherit;font-size:.92rem"><input type="checkbox" id="setSec"> On</label><br>
+      <span id="secTargets"></span>
+      <div class="small" style="font-family:system-ui">V/IV in major appears only as V7/IV, so it needs V7 turned on.</div>
+    </fieldset>
+    <fieldset>
+      <legend>Embellishments (figured-bass modes only)</legend>
+      <label><input type="checkbox" id="setSus"> 4–3 suspension at the cadence</label><br>
+      <label><input type="checkbox" id="setP87"> 8–7 over V at the cadence</label>
+    </fieldset>
+    <fieldset>
+      <legend>Options</legend>
+      <label><input type="checkbox" id="setFirst"> Give the first chord (AP style)</label>
+    </fieldset>
+  </div>
+  <div class="dlg-f">
+    <button id="linkBtn">Copy link with these settings</button>
+    <span style="flex:1"></span>
+    <button id="cancelBtn">Cancel</button>
+    <button class="primary" id="applyBtn">Apply &amp; new exercise</button>
+  </div>
+</dialog>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const VF = Vex.Flow;
+
+/* ================= Pitch basics ================= */
+const LET = 'CDEFGAB', NAT = [0,2,4,5,7,9,11];
+const VOICE_NAMES = ['soprano','alto','tenor','bass'];
+const VOICE_ABBR = ['S','A','T','B'];
+const mod = (x,n) => ((x % n) + n) % n;
+const midi = n => 12*(Math.floor(n.d/7)+1) + NAT[n.d%7] + n.a;
+const accStr = a => a===1?'♯':a===-1?'♭':a===2?'𝄪':a===-2?'𝄫':'';
+const noteName = (l,a) => LET[l] + accStr(a);
+const nName = n => noteName(n.d%7, n.a);
+const nNameOct = n => nName(n) + Math.floor(n.d/7);
+const spell = (l, pc) => ({l, a: mod(pc - NAT[l] + 6, 12) - 6});
+const clamp = (x,a,b) => Math.max(a, Math.min(b, x));
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const range = (a,b) => { const r=[]; for (let i=a;i<b;i++) r.push(i); return r; };
+
+const MAJ_KEYS = [['C',0],['G',1],['F',1],['D',2],['Bb',2],['A',3],['Eb',3],['E',4],['Ab',4],['B',5],['Db',5],['F#',6],['Gb',6],['C#',7],['Cb',7]];
+const MIN_KEYS = [['A',0],['E',1],['D',1],['B',2],['G',2],['F#',3],['C',3],['C#',4],['F',4],['G#',5],['Bb',5],['D#',6],['Eb',6],['A#',7],['Ab',7]];
+
+function makeKey(name, minor){
+  const L = LET.indexOf(name[0]);
+  const ta = name[1]==='#' ? 1 : name[1]==='b' ? -1 : 0;
+  const steps = minor ? [0,2,3,5,7,8,10] : [0,2,4,5,7,9,11];
+  const tpc = NAT[L] + ta;
+  const scale = [], sig = [0,0,0,0,0,0,0];
+  for (let k=0;k<7;k++){
+    const s = spell((L+k)%7, tpc + steps[k]);
+    scale.push(s); sig[s.l] = s.a;
+  }
+  const pretty = name[0] + accStr(ta);
+  return {name, minor, scale, sig, vex: name + (minor?'m':''),
+          label: pretty + (minor?' minor':' major'),
+          rnKey: minor ? pretty[0].toLowerCase()+pretty.slice(1) : pretty};
+}
+
+/* ================= Chords ================= */
+// chord object: {deg, inv, sev, sec (target degree or null), kind: null|'cad64'|'pass64'|'sus'|'p87', link: null|'a'|'b'}
+const BASE_MAJ = ['I','ii','iii','IV','V','vi','vii'], BASE_MIN = ['i','ii','III','iv','V','VI','vii'];
+const baseNum = (key,d) => (key.minor?BASE_MIN:BASE_MAJ)[d];
+const triadDim = (key,d) => d===6 || (key.minor && d===1);
+const numeral = (key,d) => baseNum(key,d) + (triadDim(key,d) ? '°' : '');
+const sameHarm = (a,b) => a.deg===b.deg && (a.sec??null)===(b.sec??null);
+
+function chordInfo(key, c){
+  let tones; const lt = [];
+  if (c.sec != null){
+    const t = key.scale[c.sec], tpc = NAT[t.l] + t.a, rl = (t.l+4)%7;
+    const ivs = [[0,7],[2,11],[4,14],[6,17]].slice(0, c.sev ? 4 : 3);
+    tones = ivs.map(([dl,ds],i) => Object.assign(spell((rl+dl)%7, tpc+ds), {role:['R','3','5','7'][i], idx:i}));
+    lt.push({idx:1, target:t});
+  } else {
+    tones = [0,2,4,6].slice(0, c.sev ? 4 : 3).map((iv,i) => {
+      const sd = (c.deg+iv)%7, s = key.scale[sd];
+      let a = s.a;
+      if (key.minor && sd===6 && (c.deg===4 || c.deg===6)) a += 1;
+      return {l:s.l, a, sd, role:['R','3','5','7'][i], idx:i};
+    });
+    if (c.kind==='sus' && c.link==='a'){
+      const sd = (c.deg+3)%7, s = key.scale[sd];
+      tones[1] = {l:s.l, a:s.a, sd, role:'4', idx:1};
+    }
+    if (c.deg===4 || c.deg===6) tones.forEach(t => { if (t.sd===6) lt.push({idx:t.idx, target:key.scale[0]}); });
+  }
+  return {tones, lt, sevIdx: tones.length===4 ? 3 : -1};
+}
+const tIdx = (info, n) => { if (!n) return -1; const t = info.tones.find(t => t.l===n.d%7 && t.a===n.a); return t ? t.idx : -1; };
+const spellChord = (key,c) => chordInfo(key,c).tones.map(t=>noteName(t.l,t.a)).join('–');
+const INV_NAME = ['root position','first inversion','second inversion','third inversion'];
+
+/* ---- Roman numeral expectations, parsing, display ---- */
+const FIGSETS_TRI = [['','53'],['6','63'],['64']];
+const FIGSETS_7 = [['7'],['65'],['43'],['42','2']];
+function chordQual(key, c){
+  if (c.sec != null) return '';
+  const info = chordInfo(key,c), t = info.tones;
+  const semis = (x,y) => mod((NAT[y.l]+y.a)-(NAT[x.l]+x.a),12);
+  const dimTri = semis(t[0],t[1])===3 && semis(t[0],t[2])===6;
+  if (!c.sev) return dimTri ? '°' : '';
+  if (dimTri) return semis(t[0],t[3])===9 ? '°' : 'ø';
+  return '';
+}
+function expectedAlts(key, c){
+  const figs = (c.sev ? FIGSETS_7 : FIGSETS_TRI)[c.inv||0];
+  if (c.sec != null){
+    const alts = [{num:'V', qual:'', figs, sec: baseNum(key,c.sec)}];
+    if (key.minor && c.sec===2) alts.push({num:'VII', qual:'', figs, sec:null});
+    return alts;
+  }
+  const alts = [{num: baseNum(key,c.deg), qual: chordQual(key,c), figs, sec:null}];
+  if (c.kind==='cad64') alts.push({num:'V', qual:'', figs:['64'], sec:null});
+  return alts;
+}
+function rnString(key, c){   // the model answer as text
+  if (c.link==='b') return '';
+  const e = expectedAlts(key,c)[0];
+  let s = e.num + e.qual + e.figs[0];
+  if (c.kind==='sus') s += '4-3';
+  if (c.kind==='p87') s += '8-7';
+  if (e.sec) s += '/' + e.sec;
+  return s;
+}
+const NUMRE = 'VII|vii|VI|vi|IV|iv|V|v|III|iii|II|ii|I|i';
+const RN_RE = new RegExp('^('+NUMRE+')([°oø%+]?)((?:\\d\\/?)*\\d)?(?:\\/('+NUMRE+')[°o]?)?$');
+function parseRN(txt){
+  let s = (txt||'').replace(/\s+/g,'').replace(/[–—]/g,'-');
+  if (!s) return null;
+  if (/^cad\.?6\/?4$/i.test(s)) return {cad:true};
+  let ext = null;
+  const ms = s.match(/^(.*?)(4-3|8-7)(\/.*)?$/);
+  if (ms){ ext = ms[2]; s = ms[1] + (ms[3]||''); }
+  const m = s.match(RN_RE);
+  if (!m) return {bad:true};
+  const q = m[2]==='o' ? '°' : m[2]==='%' ? 'ø' : m[2];
+  return {num:m[1], qual:q, fig:(m[3]||'').replace(/\//g,''), sec:m[4]||null, ext};
+}
+const qualOK = (e,p) => e==='' ? p==='' : (p==='' || p===e);
+function rnCheck(key, c, txt){   // 'ok' | 'blank' | 'bad' | 'inv' | 'wrong'
+  const s = (txt||'').trim();
+  if (!s) return c.link==='b' ? 'ok' : 'blank';
+  const p = parseRN(s);
+  if (!p) return 'blank';
+  if (p.bad) return 'bad';
+  if (p.cad) return c.kind==='cad64' ? 'ok' : 'wrong';
+  if (p.ext && !((p.ext==='4-3' && c.kind==='sus' && c.link==='a') || (p.ext==='8-7' && c.kind==='p87' && c.link==='a'))) return 'wrong';
+  let sameNum = false;
+  for (const e of expectedAlts(key,c)){
+    if (p.num!==e.num || !qualOK(e.qual,p.qual) || (p.sec||null)!==(e.sec||null)) continue;
+    sameNum = true;
+    if (e.figs.includes(p.fig) || (p.ext && p.fig==='')) return 'ok';
+  }
+  return sameNum ? 'inv' : 'wrong';
+}
+
+/* Figured-bass figures for a chord (array of lines, top to bottom) */
+function figures(key, c){
+  const info = chordInfo(key,c), bassT = info.tones[c.inv||0];
+  let shown;
+  if (c.kind==='sus') shown = c.link==='a' ? ['4'] : ['3'];
+  else if (c.kind==='p87') shown = c.link==='a' ? ['8'] : ['7'];
+  else if (info.tones.length===4) shown = [['7'],['6','5'],['4','3'],['4','2']][c.inv||0];
+  else shown = [[],['6'],['6','4']][c.inv||0];
+  const lines = shown.slice();
+  let third = null;
+  const accFor = t => {
+    const s = key.sig[t.l];
+    if (t.a===s) return null;
+    if (t.a > s) return s < 0 ? '♮' : '♯';
+    return s > 0 ? '♮' : '♭';
+  };
+  info.tones.forEach(t => {
+    if (t===bassT) return;
+    const acc = accFor(t); if (!acc) return;
+    let num = mod(t.l - bassT.l, 7) + 1; if (num===1) num = 8;
+    const k = lines.indexOf(String(num));
+    if (k>=0) lines[k] = acc + num;
+    else if (num===3) third = acc;
+    else { lines.push(acc+num); }
+  });
+  lines.sort((a,b) => (parseInt(b.replace(/\D/g,''))||0) - (parseInt(a.replace(/\D/g,''))||0));
+  if (third) lines.push(third);
+  return lines;
+}
+
+/* ================= Settings ================= */
+const DEFAULTS = {mode:'sb', keys:'both', acc:4, n:6, ts:4, chords:[0,1,3,4,5], inv:false, first:true,
+  ha:{sb:'bank', fb:'type'}, stepP:['01','34'], stepMax:1, thirdP:[], cad:{pac:true, iac:true, hc:false, dc:false}, cad64:false, pass64:false,
+  sev:{V:false, ii:false, vii:false}, sec:false, secT:[4], sus:false, p87:false};
+const SKEY = 'partwriting.settings.v5';
+let S = loadSettings();
+
+function loadSettings(){
+  let s = JSON.parse(JSON.stringify(DEFAULTS));
+  try {
+    const j = JSON.parse(localStorage.getItem(SKEY)||'null');
+    if (j){ Object.assign(s, j); s.ha = Object.assign({}, DEFAULTS.ha, j.ha||{}); s.sev = Object.assign({}, DEFAULTS.sev, j.sev||{}); s.cad = Object.assign({}, DEFAULTS.cad, j.cad||{}); }
+  } catch(e){}
+  const p = new URLSearchParams(location.search);
+  const b = k => p.get(k)==='1';
+  if (p.has('m') && ['sb','fb','rn'].includes(p.get('m'))) s.mode = p.get('m');
+  if (p.has('k') && ['maj','min','both'].includes(p.get('k'))) s.keys = p.get('k');
+  if (p.has('acc')) s.acc = clamp(+p.get('acc')||0,0,7);
+  if (p.has('n')) s.n = clamp(+p.get('n')||6,4,12);
+  if (p.has('ts')) s.ts = p.get('ts')==='3' ? 3 : 4;
+  if (p.has('ch')) s.chords = p.get('ch').split('').map(x=>+x-1).filter(x=>x>=0&&x<7);
+  if (p.has('inv')) s.inv = b('inv');
+  if (p.has('fc')) s.first = b('fc');
+  if (p.has('ha') && s.mode!=='rn') s.ha[s.mode] = p.get('ha')==='type' ? 'type' : 'bank';
+  if (p.has('sp')) s.stepP = p.get('sp').split(',').filter(x=>/^\d\d$/.test(x));
+  if (p.has('sm')) s.stepMax = clamp(+p.get('sm')||0,0,4);
+  if (p.has('tp')) s.thirdP = p.get('tp').split(',').filter(x=>/^\d\d$/.test(x));
+  if (p.has('cd')){ const c = p.get('cd'); s.cad = {pac:c.includes('p'), iac:c.includes('i'), hc:c.includes('h'), dc:c.includes('d')}; }
+  if (p.has('c64')) s.cad64 = b('c64');
+  if (p.has('p64')) s.pass64 = b('p64');
+  if (p.has('s7')){ const v = p.get('s7'); s.sev = {V:v.includes('5'), ii:v.includes('2'), vii:v.includes('7')}; }
+  if (p.has('sec')) s.sec = b('sec');
+  if (p.has('st2')) s.secT = p.get('st2').split('').map(x=>+x-1).filter(x=>x>=1&&x<=5);
+  if (p.has('sus')) s.sus = b('sus');
+  if (p.has('p87')) s.p87 = b('p87');
+  s.chords = Array.from(new Set([0,4].concat(s.chords))).sort();
+  return s;
+}
+function saveSettings(){ try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch(e){} }
+function settingsURL(s){
+  const o = {m:s.mode, k:s.keys, acc:s.acc, n:s.n, ts:s.ts, ch:s.chords.map(d=>d+1).join(''), inv:+s.inv, fc:+s.first,
+    sp:s.stepP.join(','), sm:s.stepMax, tp:s.thirdP.join(','), cd:(s.cad.pac?'p':'')+(s.cad.iac?'i':'')+(s.cad.hc?'h':'')+(s.cad.dc?'d':''), c64:+s.cad64, p64:+s.pass64,
+    s7:(s.sev.V?'5':'')+(s.sev.ii?'2':'')+(s.sev.vii?'7':''), sec:+s.sec, st2:s.secT.map(d=>d+1).join(''), sus:+s.sus, p87:+s.p87};
+  if (s.mode!=='rn') o.ha = s.ha[s.mode];
+  return location.origin + location.pathname + '?' + new URLSearchParams(o).toString();
+}
+
+/* ================= Progression generator ================= */
+const TRANS = {
+  0:{3:3, 1:1.6, 4:2.4, 5:1.1, 2:0.25, 6:0.9, 0:0.7},
+  1:{4:4, 6:1.2},
+  2:{5:1.5, 3:2},
+  3:{4:3, 1:1.6, 0:1, 6:1},
+  4:{0:4, 5:0.8, 4:0.5},
+  5:{1:2.2, 3:2.2, 4:0.5, 2:0.2},
+  6:{0:4}
+};
+const FREQ = {0:1, 1:1, 2:0.6, 3:1, 4:1, 5:0.6, 6:0.9};
+const rnd = () => Math.random();
+function weightedPick(items){
+  const tot = items.reduce((s,o)=>s+o.w,0); let r = rnd()*tot;
+  for (const o of items){ r -= o.w; if (r<=0) return o; }
+  return items[items.length-1];
+}
+const STEP_LIST = [['01','I–ii'],['34','IV–V'],['23','iii–IV'],['45','V–vi'],['54','vi–V']];
+const THIRD_LIST = [['05','I–vi'],['02','I–iii'],['53','vi–IV'],['31','IV–ii']];
+function motionType(a,b){
+  if (a===6 || b===6) return 'free';
+  const m = mod(b-a,7);
+  if (m===1 || m===6) return 'step';
+  if (m===2 || m===5) return 'third';
+  return 'free';
+}
+function motionOK(a,b,steps){
+  const t = motionType(a,b);
+  if (t==='step') return S.stepP.includes(''+a+b) && steps < S.stepMax;
+  if (t==='third') return S.thirdP.includes(''+a+b);
+  return true;
+}
+function chordPool(key){
+  return S.chords.filter(d => {
+    if (d===6) return S.inv || S.sev.vii;
+    if (key.minor && d===1) return S.inv || S.sev.ii;
+    return true;
+  });
+}
+function pickInv(key, d){
+  if (d===6) return S.inv ? 1 : 0;
+  if (key.minor && d===1) return S.inv ? 1 : 0;
+  if (!S.inv || d===2 || d===5) return 0;
+  return rnd() < 0.33 ? 1 : 0;
+}
+const same = (a,b) => a && b && a.deg===b.deg && (a.inv||0)===(b.inv||0) && (a.sec??null)===(b.sec??null);
+
+function buildCore(key, len, pool, strict){
+  const core = [{deg:0, inv:0}];
+  let guard = 0, steps = 0;
+  while (core.length < len && guard++ < 60){
+    const prev = core[core.length-1], prev2 = core[core.length-2], room = len - core.length;
+    const cands = [];
+    for (const [ds,w0] of Object.entries(TRANS[prev.deg])){
+      const d = +ds;
+      if (!pool.includes(d)) continue;
+      if (prev.deg===4 && prev.inv===1 && d!==0) continue;         // V6 goes to I
+      if (!motionOK(prev.deg, d, steps)) continue;
+      let inv = pickInv(key, d);
+      if (d===prev.deg){
+        if (!S.inv || d===6 || (key.minor && d===1)) continue;
+        inv = 1 - prev.inv;
+      }
+      cands.push({unit:[{deg:d, inv}], w:w0*FREQ[d]});
+    }
+    if (!strict && (prev.deg===0 || prev.deg===3) && !prev.kind) cands.push({unit:[{deg:prev.deg, inv:prev.inv}], w:0.25});   // fallback: repeat a chord, revoiced
+    if (S.pass64 && S.inv && prev.deg===0 && prev.inv<2 && room>=2)
+      cands.push({unit:[{deg:4, inv:2, kind:'pass64'}, {deg:0, inv:1-prev.inv}], w:1.1});
+    if (!cands.length) return null;
+    cands.forEach(c => { if (same(c.unit[0], prev2)) c.w *= strict ? 0.03 : 0.3; });
+    const pick = weightedPick(cands).unit;
+    if (!pick[0].kind && motionType(prev.deg, pick[0].deg)==='step') steps++;
+    core.push(...pick);
+  }
+  return core.length===len ? {core, steps} : null;
+}
+function cadenceChoices(){
+  const v7 = () => S.sev.V && rnd() < 0.5;
+  const o = [{w:1.5, mk:()=>[{deg:4,inv:0,sev:v7()},{deg:0,inv:0}]}];
+  if (S.cad64) o.push({w:1.4, mk:()=>[{deg:0,inv:2,kind:'cad64'},{deg:4,inv:0,sev:v7()},{deg:0,inv:0}]});
+  if (S.mode!=='rn'){
+    if (S.sus) o.push({w:1.1, mk:()=>[{deg:4,inv:0,kind:'sus',link:'a'},{deg:4,inv:0,kind:'sus',link:'b'},{deg:0,inv:0}]});
+    if (S.p87) o.push({w:1.1, mk:()=>[{deg:4,inv:0,kind:'p87',link:'a'},{deg:4,inv:0,sev:true,kind:'p87',link:'b'},{deg:0,inv:0}]});
+  }
+  return o;
+}
+// ending type -> cadence suffix
+function makeCadence(end){
+  if (end==='hc'){
+    const o = [{w:1.5, mk:()=>[{deg:4,inv:0}]}];
+    if (S.cad64) o.push({w:1.2, mk:()=>[{deg:0,inv:2,kind:'cad64'},{deg:4,inv:0}]});
+    return weightedPick(o).mk();
+  }
+  if (end==='iac' && S.inv && rnd() < 0.5){
+    const o = [{w:1, mk:()=>[{deg:4,inv:1},{deg:0,inv:0}]}, {w:0.6, mk:()=>[{deg:4,inv:0},{deg:0,inv:1}]}];
+    if (S.sev.V) o.push({w:1, mk:()=>[{deg:4,inv:1,sev:true},{deg:0,inv:0}]},
+                        {w:0.7, mk:()=>[{deg:4,inv:2,sev:true},{deg:0,inv:rnd()<0.5?0:1}]},
+                        {w:0.7, mk:()=>[{deg:4,inv:3,sev:true},{deg:0,inv:1}]});
+    if (S.chords.includes(6)) o.push({w:0.8, mk:()=> S.sev.vii && rnd()<0.5 ? [{deg:6,inv:1,sev:true},{deg:0,inv:1}] : [{deg:6,inv:1},{deg:0,inv:0}]});
+    const c = weightedPick(o).mk(); c.inverted = true; return c;
+  }
+  const cad = weightedPick(cadenceChoices()).mk();
+  if (end==='dc') cad[cad.length-1] = {deg:5, inv:0};
+  return cad;
+}
+function pickEnding(){
+  const o = [];
+  if (S.cad.pac) o.push({e:'pac', w:1});
+  if (S.cad.iac) o.push({e:'iac', w:1});
+  if (S.cad.hc) o.push({e:'hc', w:0.8});
+  if (S.cad.dc) o.push({e:'dc', w:0.8});
+  return o.length ? weightedPick(o).e : 'pac';
+}
+function hasTonic(key, c){ return chordInfo(key,c).tones.some(t => t.l===key.scale[0].l && t.a===key.scale[0].a); }
+
+function genProgression(key){
+  const pool = chordPool(key), N = S.n;
+  for (let tries=0; tries<1500; tries++){
+    const strict = tries < 1000;
+    const end = pickEnding();
+    let cad = makeCadence(end);
+    if (N - cad.length < 2){ cad = end==='hc' ? [{deg:4,inv:0}] : [{deg:4,inv:0},{deg: end==='dc'?5:0, inv:0}]; }
+    const built = buildCore(key, N - cad.length, pool, strict);
+    if (!built) continue;
+    const core = built.core;
+    const L = core[core.length-1], L2 = core[core.length-2];
+    if (core.length > 1){
+      const predom = [1,3,5].includes(L.deg) || (L.deg===0 && L.inv===1) || (end==='hc' && L.deg===0);
+      if (cad[0].kind==='cad64'){ if (![1,3].includes(L.deg)) continue; }
+      else if (!predom && (strict || L.deg!==0)) continue;
+      if (!motionOK(L.deg, 4, built.steps)) continue;
+      if (L.deg===4) continue;
+      if (strict && same(L2, cad[0])) continue;
+    }
+    const prog = core.concat(cad);
+    if (!postProcess(key, prog)) continue;
+    if (cad[0].kind==='sus' && !hasTonic(key, prog[prog.length - cad.length - 1])) continue;
+    if (strict && prog.filter(c=>c.deg===0 && c.sec==null).length > Math.ceil(N/2)+1) continue;
+    prog.end = end; prog.iacInv = !!cad.inverted;
+    return prog;
+  }
+  return null;
+}
+function postProcess(key, prog){
+  const n = prog.length;
+  // secondary dominants
+  if (S.sec && S.secT.length){
+    let count = 0;
+    for (let i=1; i<n-1 && count<2; i++){
+      const c = prog[i], nx = prog[i+1];
+      if (c.kind || c.sec!=null || ![0,1,2,3,5].includes(c.deg)) continue;
+      if (nx.sec!=null || nx.link==='b' || nx.kind==='pass64' || nx.kind==='sus') continue;
+      if (prog[i-1].kind==='pass64') continue;
+      const t = nx.kind==='cad64' ? 4 : nx.deg;
+      const valid = key.minor ? [2,3,4,5] : [1,2,3,4,5];
+      if (!valid.includes(t) || !S.secT.includes(t)) continue;
+      if (t===nx.deg && nx.deg===6) continue;
+      const needs7 = !key.minor && t===3;
+      if (needs7 && !S.sev.V) continue;
+      if (rnd() > 0.5) continue;
+      const sev = needs7 || (S.sev.V && rnd() < 0.4);
+      prog[i] = {deg:t, sec:t, sev, inv: S.inv && rnd()<0.3 ? 1 : 0};
+      count++; i++;
+    }
+  }
+  // sevenths
+  for (let i=0; i<n-1; i++){
+    const c = prog[i], nx = prog[i+1];
+    if (c.kind || c.sec!=null || c.sev) continue;
+    const nxI = nx.deg===0 && nx.sec==null && !nx.kind;
+    if (c.deg===1){
+      const force = key.minor && !S.inv;
+      const goes = nx.deg===4 || nx.kind==='cad64' || nx.deg===6 || (nx.sec===4);
+      if (S.sev.ii && goes && (force || rnd()<0.5)){ c.sev = true; c.inv = S.inv ? (rnd()<0.6?1:0) : 0; }
+      else if (force) return false;
+    } else if (c.deg===4){
+      if (S.sev.V && rnd()<0.4){
+        if (nxI && nx.inv===0){ c.sev = true; c.inv = c.inv===1 ? 1 : (S.inv && rnd()<0.35 ? 1 : 0); }
+        else if (nxI && nx.inv===1){ if (S.inv){ c.sev = true; c.inv = rnd()<0.5 ? 2 : 3; } }
+        else if (c.inv===0){ c.sev = true; }
+      }
+    } else if (c.deg===6){
+      const force = !S.inv;
+      if (S.sev.vii && (force || rnd()<0.5)){
+        if (!nxI) { if (force) return false; continue; }
+        c.sev = true;
+        if (!S.inv) { if (nx.inv!==0) return false; c.inv = 0; }
+        else c.inv = nx.inv===0 ? (rnd()<0.5?0:1) : (rnd()<0.5?1:2);
+      } else if (force) return false;
+    }
+  }
+  return true;
+}
+
+/* ================= Voicing generator ================= */
+const GEN_RANGE = {0:[62,77], 1:[57,72], 2:[48,65], 3:[41,60]};
+const OK_RANGE  = {0:[60,79], 1:[55,74], 2:[48,67], 3:[40,62]};
+const RANGE_TXT = {0:'C4–G5', 1:'G3–D5', 2:'C3–G4', 3:'E2–D4'};
+
+function notesInRange(tone, lo, hi){
+  const out = [];
+  for (let o=1;o<=6;o++){
+    const n = {d:o*7+tone.l, a:tone.a};
+    n.m = midi(n);
+    if (n.m>=lo && n.m<=hi) out.push(Object.assign(n,{ti:tone.idx}));
+  }
+  return out;
+}
+function noDoubleIdx(info){ const s = new Set(info.lt.map(x=>x.idx)); if (info.sevIdx>=0) s.add(3); return s; }
+
+function enumerate(key, c, isFinal, sop){
+  const info = chordInfo(key,c), tones = info.tones, inv = c.inv||0;
+  const cand = v => tones.flatMap(t => notesInRange(t, GEN_RANGE[v][0], GEN_RANGE[v][1]));
+  const Bs = notesInRange(tones[inv], GEN_RANGE[3][0], GEN_RANGE[3][1]);
+  const Ss = cand(0).filter(n => !sop || (sop==='root' ? n.ti===0 : n.ti!==0)), As = cand(1), Ts = cand(2);
+  const nd = noDoubleIdx(info);
+  if (c.kind==='sus' && c.link==='a') nd.add(1);
+  const out = [];
+  for (const s of Ss) for (const a of As){
+    if (!(s.m>a.m) || s.m-a.m>12) continue;
+    for (const t of Ts){
+      if (!(a.m>t.m) || a.m-t.m>12) continue;
+      for (const b of Bs){
+        if (!(t.m>b.m) || t.m-b.m>19) continue;
+        const v = [s,a,t,b], cnt = [0,0,0,0];
+        v.forEach(n=>cnt[n.ti]++);
+        if (!cnt[0] || !cnt[1]) continue;
+        if ([...nd].some(i => cnt[i]>1)) continue;
+        let cost = 0;
+        if (tones.length===4){
+          if (!cnt[3]) continue;
+          if (!cnt[2]){ if (inv!==0 || cnt[0]!==2) continue; cost += 0.8; }
+        } else {
+          if (!cnt[2]){ if (inv!==0 || cnt[0]!==3 || c.kind) continue; cost += (isFinal && c.deg===0) ? 0.5 : 2.5; }
+          if (inv===2 && cnt[2]<2) continue;               // 6/4: double the bass
+          const dim = triadDim(key,c.deg) && c.sec==null;
+          if (inv===0){
+            if (cnt[2]===2) cost += 1.5;
+            if (cnt[1]===2) cost += (key.minor ? [0,3,5] : [1,2,5]).includes(c.deg) && c.sec==null ? 1.5 : 3;
+          } else if (inv===1){
+            if (dim){ if (cnt[0]===2) cost += 2; if (cnt[2]===2) cost += 0.7; }
+            else { if (cnt[1]===2) cost += 1.8; if (cnt[2]===2) cost += 0.4; }
+          }
+        }
+        cost += Math.abs(s.m-71)*0.06 + Math.abs(a.m-64)*0.05 + Math.abs(t.m-56)*0.05 + Math.abs(b.m-50)*0.03;
+        out.push({v, cost});
+      }
+    }
+  }
+  return out;
+}
+
+function parallelType(a1,b1,a2,b2){
+  if (a1.m===a2.m && b1.m===b2.m) return null;
+  const i1=a1.m-b1.m, i2=a2.m-b2.m, d1=a1.d-b1.d, d2=a2.d-b2.d;
+  const p5 = (i,d) => mod(i,12)===7 && mod(d,7)===4;
+  const p8 = (i,d) => mod(i,12)===0 && mod(d,7)===0;
+  let t = null;
+  if (p5(i1,d1) && p5(i2,d2)) t = '5ths';
+  else if (p8(i1,d1) && p8(i2,d2)) t = (i1===0 && i2===0) ? 'unisons' : 'octaves';
+  if (!t) return null;
+  const ma = Math.sign(a2.m-a1.m), mb = Math.sign(b2.m-b1.m);
+  return {t, contrary: ma!==0 && mb!==0 && ma!==mb};
+}
+function hiddenOuter(v1,v2){
+  const s1=v1[0], s2=v2[0], b1=v1[3], b2=v2[3];
+  const ms = Math.sign(s2.m-s1.m), mb = Math.sign(b2.m-b1.m);
+  if (!ms || ms!==mb || Math.abs(s2.m-s1.m)<=2) return null;
+  const i = s2.m-b2.m, d = s2.d-b2.d;
+  if (mod(i,12)===7 && mod(d,7)===4) return '5th';
+  if (mod(i,12)===0 && mod(d,7)===0) return 'octave';
+  return null;
+}
+function overlapPairs(v1,v2){
+  const out = [];
+  for (let i=0;i<3;i++){
+    if (v2[i].m < v1[i+1].m) out.push([i,i+1,'below']);
+    else if (v2[i+1].m > v1[i].m) out.push([i,i+1,'above']);
+  }
+  return out;
+}
+function augMelodic(dd, dm){
+  const ad = Math.abs(dd), am = Math.abs(dm);
+  if (ad===1 && am===3) return 'augmented 2nd';
+  if (ad===3 && am===6) return 'augmented 4th';
+  if (ad===4 && am===8) return 'augmented 5th';
+  if (ad===0 && am===1) return 'chromatic half step';
+  return null;
+}
+function ltProblems(key,c1,v1,c2,v2){
+  if (sameHarm(c1,c2)) return [];
+  const i1 = chordInfo(key,c1); if (!i1.lt.length) return [];
+  const i2 = chordInfo(key,c2);
+  const res = [];
+  for (const L of i1.lt){
+    if (!i2.tones.some(t => t.l===L.target.l && t.a===L.target.a)) continue;
+    for (let v=0; v<4; v++){
+      const n = v1[v], n2 = v2[v];
+      if (!n || !n2 || tIdx(i1,n)!==L.idx) continue;
+      if (n2.m-n.m===1 && n2.d%7===L.target.l && n2.a===L.target.a) continue;
+      if ((v===1||v===2) && c1.sec==null && c1.deg===4 && c2.sec==null && c2.deg===0 && !c2.kind && tIdx(i2,n2)===2 && n2.m<n.m){
+        res.push({i:v, kind:'frustrated'}); continue;
+      }
+      res.push({i:v, kind:'error', sec: c1.sec!=null});
+    }
+  }
+  return res;
+}
+function seventhProblems(key,c1,v1,c2,v2){
+  if (sameHarm(c1,c2)) return [];
+  const i1 = chordInfo(key,c1); if (i1.sevIdx<0) return [];
+  const res = [];
+  for (let v=0; v<4; v++){
+    const n = v1[v], n2 = v2[v];
+    if (!n || !n2 || tIdx(i1,n)!==3) continue;
+    const dd = n2.d-n.d, dm = n2.m-n.m;
+    if (dd===-1 && (dm===-1 || dm===-2)) continue;
+    if (dd===0 && dm===0 && c2.kind==='cad64') continue;
+    if (c1.deg===4 && c1.sec==null && c1.inv===2 && c2.deg===0 && c2.inv===1 && dd===1 && v!==3) continue;
+    res.push({i:v});
+  }
+  return res;
+}
+// suspension preparation and 4-3 / 8-7 motion
+function nctProblems(key,c1,v1,c2,v2){
+  const res = [];
+  const i1 = chordInfo(key,c1), i2 = chordInfo(key,c2);
+  if (c2.kind==='sus' && c2.link==='a'){
+    for (let v=0; v<3; v++){ if (v2[v] && tIdx(i2,v2[v])===1 && (!v1[v] || v1[v].m!==v2[v].m)) res.push({type:'prep', i:v}); }
+  }
+  if (c2.link==='b' && c1.link==='a'){
+    const step = v => v1[v] && v2[v] && v2[v].d-v1[v].d===-1 && v1[v].m-v2[v].m>=1 && v1[v].m-v2[v].m<=2;
+    if (c2.kind==='sus'){
+      for (let v=0; v<3; v++) if (v1[v] && tIdx(i1,v1[v])===1 && !(step(v) && tIdx(i2,v2[v])===1)) res.push({type:'sus', i:v});
+    } else {
+      for (let v=0; v<3; v++) if (v2[v] && tIdx(i2,v2[v])===3 && !(step(v) && tIdx(i1,v1[v])===0)) res.push({type:'p87', i:v});
+    }
+    for (let v=0; v<3; v++){
+      if (!v1[v] || !v2[v] || v1[v].m===v2[v].m) continue;
+      if (res.some(r=>r.i===v)) continue;
+      const moving = c2.kind==='sus' ? tIdx(i1,v1[v])===1 : tIdx(i2,v2[v])===3;
+      if (!moving) res.push({type:'hold', i:v});
+    }
+  }
+  return res;
+}
+
+function genTrans(key,c1,v1,c2,v2){
+  let cost = 0;
+  if (c2.link==='b'){
+    if (v2[3].m!==v1[3].m) return Infinity;
+    if (nctProblems(key,c1,v1,c2,v2).length) return Infinity;
+    if (v1.filter((n,i)=>i<3 && n.m!==v2[i].m).length!==1) return Infinity;
+    return rnd();
+  }
+  for (let i=0;i<4;i++) for (let j=i+1;j<4;j++) if (parallelType(v1[i],v1[j],v2[i],v2[j])) return Infinity;
+  if (overlapPairs(v1,v2).length || hiddenOuter(v1,v2)) return Infinity;
+  if (nctProblems(key,c1,v1,c2,v2).length) return Infinity;
+  if (seventhProblems(key,c1,v1,c2,v2).length) return Infinity;
+  if (c1.kind==='cad64' && v2[3].m!==v1[3].m) return Infinity;
+  if ((c1.kind==='pass64' || c2.kind==='pass64') && (Math.abs(v2[3].m-v1[3].m)>2 || v2[3].m===v1[3].m)) return Infinity;
+  const repeat = sameHarm(c1,c2) && (c1.inv||0)===(c2.inv||0);
+  for (let i=0;i<4;i++){
+    const dm = v2[i].m-v1[i].m, dd = v2[i].d-v1[i].d, ad = Math.abs(dm);
+    if (augMelodic(dd,dm) || ad>12) return Infinity;
+    if (i===0){ if (ad>7) return Infinity; cost += ad===0 ? 1.5 : ad<=2 ? 0 : ad<=4 ? 1 : 3; }
+    else if (i<3){ if (ad>7) return Infinity; cost += ad*0.5 + (ad>5?4:0); }
+    else { if (ad===6) return Infinity; if (ad===0) cost += repeat?4:1; if (ad>7 && ad<12) cost += 1; }
+  }
+  for (const p of ltProblems(key,c1,v1,c2,v2)){ if (p.kind==='error') return Infinity; cost += 2; }
+  return cost + rnd()*3;
+}
+function realize(key, prog){
+  const sopEnd = prog.end==='iac' ? (prog.iacInv ? null : 'other') : prog.end==='pac' ? 'root' : null;
+  const sets = prog.map((c,i) => enumerate(key, c, i===prog.length-1, i===prog.length-1 ? sopEnd : null));
+  if (sets.some(s=>!s.length)) return null;
+  let prev = sets[0].map(x => x.cost + rnd()*3);
+  const back = [];
+  for (let i=1;i<prog.length;i++){
+    const cur = [], bk = [];
+    for (let k=0;k<sets[i].length;k++){
+      let best = Infinity, arg = -1;
+      for (let j=0;j<sets[i-1].length;j++){
+        if (prev[j]===Infinity) continue;
+        const t = genTrans(key, prog[i-1], sets[i-1][j].v, prog[i], sets[i][k].v);
+        if (t===Infinity) continue;
+        if (prev[j]+t < best){ best = prev[j]+t; arg = j; }
+      }
+      cur.push(best===Infinity ? Infinity : best + sets[i][k].cost);
+      bk.push(arg);
+    }
+    prev = cur; back.push(bk);
+  }
+  let best = Infinity, arg = -1;
+  prev.forEach((c,k)=>{ if (c<best){best=c;arg=k;} });
+  if (arg<0) return null;
+  const path = [arg];
+  for (let i=back.length-1;i>=0;i--) path.unshift(back[i][path[0]]);
+  return path.map((k,i) => sets[i][k].v.map(n => ({d:n.d, a:n.a})));
+}
+
+function pickKey(){
+  const modes = S.keys==='both' ? [false,true] : [S.keys==='min'];
+  const minor = modes[Math.floor(rnd()*modes.length)];
+  const list = (minor?MIN_KEYS:MAJ_KEYS).filter(k=>k[1]<=S.acc);
+  const k = list[Math.floor(rnd()*list.length)];
+  return makeKey(k[0], minor);
+}
+function newExercise(){
+  for (let tries=0; tries<80; tries++){
+    const key = pickKey();
+    const prog = genProgression(key);
+    if (!prog) continue;
+    prog.forEach(c => { c.inv = c.inv||0; c.sec = c.sec ?? null; c.kind = c.kind||null; c.link = c.link||null; c.sev = !!c.sev; });
+    const model = realize(key, prog);
+    if (!model) continue;
+    const given = prog.map((c,i) => [0,1,2,3].map(v =>
+      (S.mode!=='rn' && v===3) || (S.mode==='sb' && v===0) || (S.first && i===0)));
+    return {key, prog, model, given, mode:S.mode, ts:S.ts,
+            ha: S.mode==='rn' ? 'none' : S.ha[S.mode],
+            notes: prog.map(()=>[null,null,null,null]),
+            rnAns: prog.map(()=>''), recorded:false, viewedModel:false};
+  }
+  return null;
+}
+
+/* ================= App state ================= */
+let EX = null, sel = {ci:0, v:1}, voiceLocked = false, showModel = false, result = null, playIdx = -1, LAYOUT = null;
+const session = [];
+const editable = (ci,v) => !EX.given[ci][v];
+function noteAt(ci, v){
+  if (EX.given[ci][v] || showModel) return EX.model[ci][v];
+  return EX.notes[ci][v];
+}
+const simpleBank = () => !(S.cad64 || S.pass64 || S.sev.V || S.sev.ii || S.sev.vii || S.sec || S.sus || S.p87);
+
+/* ================= Rendering ================= */
+const T_Y = 20, B_Y = 140, T_TOP = T_Y + 40, B_TOP = B_Y + 40;
+const MID = (T_TOP + 40 + B_TOP) / 2;
+const FIG_Y = B_TOP + 80, RN_Y = B_TOP + 140, H = RN_Y + 24;
+const QW = 66;
+
+function measuresFor(N, beats){
+  const ms = [], pick = (N-1) % beats;
+  let i = 0;
+  if (pick){ ms.push({chords:range(0,pick), beats:pick}); i = pick; }
+  while (i < N-1){ ms.push({chords:range(i,i+beats), beats}); i += beats; }
+  ms.push({chords:[N-1], beats, final:true});
+  return ms;
+}
+function svgEl(tag, attrs, parent){
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function noteColor(ci, v){
+  if (result && !showModel && result.bad.has(ci+':'+v)) return '#d93025';
+  if (playIdx===ci) return '#e8710a';
+  if (EX.given[ci][v]) return '#1c1c1e';
+  if (showModel) return '#0f7a5a';
+  if (sel.ci===ci && sel.v===v) return '#e8710a';
+  return '#1d5fd1';
+}
+function drawRN(parent, cx, y, str, color){
+  const p = parseRN(str);
+  const g = svgEl('g', {fill:color, 'font-family':'"Times New Roman",Georgia,serif'}, parent);
+  if (!p || p.bad || p.cad){
+    const t = svgEl('text', {x:cx, y, 'text-anchor':'middle', 'font-size':16}, g);
+    t.textContent = p && p.cad ? 'Cad⁶₄' : str; return;
+  }
+  let x = 0;
+  const t = svgEl('text', {x:0, y:0, 'font-size':18}, g); t.textContent = p.num + p.qual;
+  x += t.getComputedTextLength() + 1;
+  const f = p.fig; let fw = 0;
+  if (f.length===1){ const a = svgEl('text', {x, y:-8, 'font-size':11.5}, g); a.textContent = f; fw = a.getComputedTextLength(); }
+  else if (f.length>=2){
+    const a = svgEl('text', {x, y:-9, 'font-size':11.5}, g); a.textContent = f[0];
+    const b = svgEl('text', {x, y:3, 'font-size':11.5}, g); b.textContent = f.slice(1);
+    fw = Math.max(a.getComputedTextLength(), b.getComputedTextLength());
+  }
+  x += fw;
+  if (p.ext){ const e = svgEl('text', {x:x+1, y:-8, 'font-size':11.5}, g); e.textContent = p.ext.replace('-','–'); x += e.getComputedTextLength()+1; }
+  if (p.sec){ const s = svgEl('text', {x:x+1, y:0, 'font-size':18}, g); s.textContent = '/' + p.sec; x += s.getComputedTextLength()+1; }
+  g.setAttribute('transform', `translate(${cx - x/2},${y})`);
+}
+
+function draw(){
+  const host = document.getElementById('score');
+  host.innerHTML = '';
+  const key = EX.key, N = EX.prog.length;
+  const ms = measuresFor(N, EX.ts);
+  const renderer = new VF.Renderer(host, VF.Renderer.Backends.SVG);
+  renderer.resize(3000, H);
+  const ctx = renderer.getContext();
+  let x = 34;
+  const chordX = new Array(N), staveNotes = range(0,N).map(()=>[null,null,null,null]);
+  ms.forEach((m, mi) => {
+    const content = m.final ? 96 : m.chords.length*QW + 14;
+    const t = new VF.Stave(x, T_Y, 400), b = new VF.Stave(x, B_Y, 400);
+    if (mi===0){
+      t.addClef('treble').addKeySignature(key.vex).addTimeSignature(EX.ts+'/4');
+      b.addClef('bass').addKeySignature(key.vex).addTimeSignature(EX.ts+'/4');
+    }
+    const start = Math.max(t.getNoteStartX(), b.getNoteStartX());
+    const w = (start - x) + content;
+    t.setWidth(w); b.setWidth(w); t.setNoteStartX(start); b.setNoteStartX(start);
+    if (m.final){ t.setEndBarType(VF.Barline.type.END); b.setEndBarType(VF.Barline.type.END); }
+    t.setContext(ctx).draw(); b.setContext(ctx).draw();
+    if (mi===0){
+      new VF.StaveConnector(t,b).setType(VF.StaveConnector.type.BRACE).setContext(ctx).draw();
+      new VF.StaveConnector(t,b).setType(VF.StaveConnector.type.SINGLE_LEFT).setContext(ctx).draw();
+    }
+    new VF.StaveConnector(t,b).setType(m.final ? VF.StaveConnector.type.BOLD_DOUBLE_RIGHT : VF.StaveConnector.type.SINGLE_RIGHT).setContext(ctx).draw();
+    const accState = [new Map(), new Map()];
+    const vs = [[],[],[],[]];
+    m.chords.forEach(ci => {
+      const dur = m.final ? (EX.ts===4 ? {d:'w',dots:0} : {d:'h',dots:1}) : {d:'q',dots:0};
+      for (let v=0; v<4; v++){
+        const n = noteAt(ci,v);
+        if (!n){ vs[v].push(new VF.GhostNote({duration:dur.d, dots:dur.dots})); continue; }
+        const st = accState[v<2?0:1];
+        const cur = st.has(n.d) ? st.get(n.d) : key.sig[n.d%7];
+        const sn = new VF.StaveNote({clef: v<2?'treble':'bass', keys:[LET[n.d%7].toLowerCase()+'/'+Math.floor(n.d/7)],
+                                     duration:dur.d, dots:dur.dots, stem_direction:(v===0||v===2)?1:-1});
+        if (dur.dots) sn.addDotToAll();
+        if (n.a !== cur) sn.addAccidental(0, new VF.Accidental({'1':'#','-1':'b','0':'n','2':'##','-2':'bb'}[n.a]));
+        st.set(n.d, n.a);
+        const col = noteColor(ci,v);
+        sn.setStyle({fillStyle:col, strokeStyle:col});
+        sn.setLedgerLineStyle({fillStyle:'#444', strokeStyle:'#444'});
+        vs[v].push(sn);
+        staveNotes[ci][v] = sn;
+      }
+    });
+    const voices = vs.map(arr => { const vo = new VF.Voice({num_beats:m.beats, beat_value:4}); vo.setMode(VF.Voice.Mode.SOFT); vo.addTickables(arr); return vo; });
+    new VF.Formatter().joinVoices([voices[0],voices[1]]).joinVoices([voices[2],voices[3]]).format(voices, content - 14);
+    voices[0].draw(ctx,t); voices[1].draw(ctx,t); voices[2].draw(ctx,b); voices[3].draw(ctx,b);
+    m.chords.forEach(ci => {
+      const bn = staveNotes[ci][3] || staveNotes[ci].find(Boolean);
+      chordX[ci] = bn ? (bn.getNoteHeadBeginX() + bn.getNoteHeadEndX())/2 : start + 20;
+    });
+    x += w;
+  });
+  // ties for held notes in 4-3 / 8-7
+  EX.prog.forEach((c,ci) => {
+    if (c.link!=='b') return;
+    for (let v=0; v<4; v++){
+      const a = staveNotes[ci-1][v], b = staveNotes[ci][v], na = noteAt(ci-1,v), nb = noteAt(ci,v);
+      if (a && b && na.d===nb.d && na.a===nb.a)
+      { const tie = new VF.StaveTie({first_note:a, last_note:b, first_indices:[0], last_indices:[0]});
+        tie.setDirection((v===0||v===2) ? -1 : 1); tie.setContext(ctx).draw(); }
+    }
+  });
+
+  const W = Math.ceil(x + 16);
+  renderer.resize(W, H);
+  const svg = host.querySelector('svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const avail = document.getElementById('scoreWrap').clientWidth || W;
+  const disp = Math.max(Math.min(avail, W*1.6), W*0.92);
+  svg.style.width = disp + 'px';
+  svg.style.height = (disp * H / W) + 'px';
+  const scale = disp / W;
+
+  const under = svgEl('g', {}, null);
+  svg.insertBefore(under, svg.firstChild);
+  const colW = QW*0.82;
+  const colAt = (ci, fill, op) => svgEl('rect', {x:chordX[ci]-colW/2, y:T_TOP-40, width:colW, height:RN_Y+20-(T_TOP-40), rx:8, fill, 'fill-opacity':op}, under);
+  if (playIdx>=0) colAt(playIdx, '#3949ab', 0.10);
+  else if (!showModel) colAt(sel.ci, '#e8710a', 0.09);
+  const over = svgEl('g', {'font-family':'"Times New Roman",Georgia,serif'}, svg);
+
+  if (EX.mode!=='rn'){
+    EX.prog.forEach((c,ci) => figures(key,c).forEach((line,li) =>
+      svgEl('text', {x:chordX[ci], y:FIG_Y + li*16, 'text-anchor':'middle', 'font-size':15}, over).textContent = line));
+  }
+  // Roman numerals
+  svgEl('text', {x:10, y:RN_Y, 'font-size':17}, over).textContent = key.rnKey + ':';
+  EX.prog.forEach((c,ci) => {
+    if (EX.mode==='rn'){ drawRN(over, chordX[ci], RN_Y, rnString(key,c), '#1c1c1e'); return; }
+    if (showModel){ drawRN(over, chordX[ci], RN_Y, rnString(key,c), '#0f7a5a'); return; }
+    if (EX.ha==='type') return;
+    const ans = EX.rnAns[ci];
+    if (ans){
+      let color = '#1d5fd1';
+      if (result && result.rnOk[ci]!==undefined) color = result.rnOk[ci] ? '#1e8e3e' : '#d93025';
+      drawRN(over, chordX[ci], RN_Y, ans, color);
+    } else {
+      svgEl('line', {x1:chordX[ci]-15, x2:chordX[ci]+15, y1:RN_Y+3, y2:RN_Y+3, stroke:(sel.ci===ci)?'#e8710a':'#999',
+                     'stroke-width':1.4, 'stroke-dasharray': c.link==='b' ? '3 3' : ''}, over);
+    }
+  });
+  if (result && !showModel){
+    const g = svgEl('g', {'font-family':'system-ui,sans-serif','font-weight':700}, svg);
+    EX.prog.forEach((c,ci) => {
+      if (result.chordOk[ci]===undefined) return;
+      const ok = result.chordOk[ci];
+      svgEl('text', {x:chordX[ci], y:T_TOP-26, 'text-anchor':'middle', 'font-size':16, fill: ok?'#1e8e3e':'#d93025'}, g).textContent = ok ? '✓' : '✗';
+    });
+    result.conn.forEach((cn,ci) => {
+      if (!cn || !cn.errors || cn.incomplete) return;
+      svgEl('text', {x:(chordX[ci]+chordX[ci+1])/2, y:T_TOP-26, 'text-anchor':'middle', 'font-size':12, fill:'#d93025'}, g).textContent = '−'+Math.min(cn.errors,2);
+    });
+  }
+  const preview = svgEl('g', {'pointer-events':'none'}, svg);
+  LAYOUT = {svg, chordX, W, scale, preview};
+  layoutInputs();
+  updateToolbar();
+}
+
+/* ---- typed Roman numeral inputs ---- */
+function layoutInputs(){
+  const layer = document.getElementById('rnLayer');
+  const typing = EX.mode!=='rn' && EX.ha==='type' && !showModel;
+  if (!typing){ layer.innerHTML = ''; layer._ex = null; return; }
+  if (layer._ex !== EX){
+    layer.innerHTML = '';
+    EX.prog.forEach((c,ci) => {
+      const inp = document.createElement('input');
+      inp.className = 'rnin'; inp.value = EX.rnAns[ci] || '';
+      inp.setAttribute('autocapitalize','off'); inp.setAttribute('autocomplete','off'); inp.spellcheck = false;
+      inp.placeholder = c.link==='b' ? '(opt.)' : '';
+      inp.addEventListener('input', () => { EX.rnAns[ci] = inp.value; if (result){ result = null; draw(); } });
+      inp.addEventListener('focus', () => { if (sel.ci!==ci){ sel.ci = ci; draw(); } });
+      inp.addEventListener('keydown', e => {
+        if (e.key==='Enter'){ e.preventDefault(); const nx = layer.children[ci+1]; if (nx) nx.focus(); else inp.blur(); }
+      });
+      layer.appendChild(inp);
+    });
+    layer._ex = EX;
+  }
+  const sc = LAYOUT.scale;
+  [...layer.children].forEach((inp,ci) => {
+    inp.style.left = (LAYOUT.chordX[ci]*sc - 28) + 'px';
+    inp.style.top = ((RN_Y - 19)*sc) + 'px';
+    inp.classList.toggle('ok', !!result && result.rnOk[ci]===true);
+    inp.classList.toggle('bad', !!result && result.rnOk[ci]===false);
+  });
+}
+
+/* ================= Interaction ================= */
+function svgPoint(e){
+  const svg = LAYOUT.svg, pt = svg.createSVGPoint();
+  pt.x = e.clientX; pt.y = e.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+function nearestChord(x){
+  let best=-1, bd=Infinity;
+  LAYOUT.chordX.forEach((cx,i)=>{ const d=Math.abs(cx-x); if (d<bd){bd=d;best=i;} });
+  return bd <= QW*0.75 ? best : -1;
+}
+function chooseVoice(ci, treble, d){
+  const cands = (treble ? [0,1] : [2,3]).filter(v => editable(ci,v));
+  if (!cands.length) return -1;
+  if (cands.length===1) return cands[0];
+  if (voiceLocked && cands.includes(sel.v)) return sel.v;
+  const [hi, lo] = cands, nh = EX.notes[ci][hi], nl = EX.notes[ci][lo];
+  if (!nh && !nl) return cands.includes(sel.v) ? sel.v : hi;
+  if (nh && !nl) return d===nh.d ? hi : (d<nh.d ? lo : hi);
+  if (!nh && nl) return d===nl.d ? lo : (d>nl.d ? hi : lo);
+  const dh = Math.abs(d-nh.d), dl = Math.abs(d-nl.d);
+  if (dh===dl) return sel.v===lo ? lo : hi;
+  return dh < dl ? hi : lo;
+}
+function target(p){
+  if (showModel) return null;
+  const ci = nearestChord(p.x);
+  if (ci<0 || p.y > B_TOP + 62) return null;
+  const treble = p.y < MID;
+  let d = treble ? 38 - Math.round((p.y - T_TOP)/5) : 26 - Math.round((p.y - B_TOP)/5);
+  d = treble ? clamp(d, 23, 42) : clamp(d, 13, 36);
+  const v = chooseVoice(ci, treble, d);
+  if (v<0) return null;
+  const cur = EX.notes[ci][v];
+  return {ci, v, d, a: (cur && cur.d===d) ? cur.a : EX.key.sig[d%7], treble};
+}
+function showPreview(r, touch){
+  const g = LAYOUT.preview; g.innerHTML = '';
+  if (!r) return;
+  const x = LAYOUT.chordX[r.ci];
+  const top = r.treble ? 38 : 26, bot = r.treble ? 30 : 18, y0 = r.treble ? T_TOP : B_TOP;
+  const yOf = d => y0 + (top - d)*5;
+  const y = yOf(r.d);
+  for (let L = top+2; L <= r.d; L += 2) svgEl('line', {x1:x-11, x2:x+11, y1:yOf(L), y2:yOf(L), stroke:'#1d5fd1', 'stroke-opacity':0.6, 'stroke-width':1.2}, g);
+  for (let L = bot-2; L >= r.d; L -= 2) svgEl('line', {x1:x-11, x2:x+11, y1:yOf(L), y2:yOf(L), stroke:'#1d5fd1', 'stroke-opacity':0.6, 'stroke-width':1.2}, g);
+  svgEl('ellipse', {cx:x, cy:y, rx:6.2, ry:4.4, transform:`rotate(-20 ${x} ${y})`, fill:'#1d5fd1', 'fill-opacity':0.45}, g);
+}
+let pending = null;
+function onDown(e){
+  if (!EX || !LAYOUT) return;
+  const p = svgPoint(e);
+  const ci = nearestChord(p.x);
+  if (ci<0) return;
+  if (showModel || p.y > B_TOP + 62){
+    sel.ci = ci; draw();
+    if (EX.ha==='type' && !showModel){ const inp = document.getElementById('rnLayer').children[ci]; if (inp) inp.focus(); }
+    return;
+  }
+  e.preventDefault();
+  try { document.getElementById('score').setPointerCapture(e.pointerId); } catch(_){}
+  const touch = e.pointerType!=='mouse';
+  pending = {r: target(p), touch};
+  showPreview(pending.r, touch);
+}
+function onMove(e){
+  if (!EX || !LAYOUT) return;
+  if (pending){ pending.r = target(svgPoint(e)); showPreview(pending.r, pending.touch); }
+  else if (e.pointerType==='mouse') showPreview(target(svgPoint(e)), false);
+}
+function onUp(){
+  if (!pending) return;
+  const r = pending.r; pending = null;
+  if (r) place(r); else if (LAYOUT) LAYOUT.preview.innerHTML = '';
+}
+function place(r){
+  EX.notes[r.ci][r.v] = {d:r.d, a:r.a};
+  sel = {ci:r.ci, v:r.v}; voiceLocked = false;
+  touched(); blip(EX.notes[r.ci][r.v]);
+}
+function touched(){ result = null; draw(); }
+function moveSel(step){
+  const n = EX.notes[sel.ci][sel.v];
+  if (!n || !editable(sel.ci,sel.v) || showModel) return;
+  const d = n.d + step;
+  EX.notes[sel.ci][sel.v] = {d, a:EX.key.sig[d%7]};
+  touched(); blip(EX.notes[sel.ci][sel.v]);
+}
+function setAcc(a){
+  const n = EX.notes[sel.ci][sel.v];
+  if (!n || !editable(sel.ci,sel.v) || showModel) return;
+  n.a = a; touched(); blip(n);
+}
+function eraseSel(){ if (!editable(sel.ci,sel.v) || showModel) return; EX.notes[sel.ci][sel.v] = null; touched(); }
+function nav(step){ sel.ci = clamp(sel.ci+step, 0, EX.prog.length-1); draw(); }
+function selectVoice(v){ sel.v = v; voiceLocked = true; draw(); }
+
+/* ---- Answer bank ---- */
+const SEV_FIGS = ['7','65','43','42'];
+function bankSet(str, advance){
+  if (showModel) return;
+  EX.rnAns[sel.ci] = str;
+  if (advance && sel.ci < EX.prog.length-1) sel.ci++;
+  touched();
+}
+function bankCompose(part, val){
+  const cur = parseRN(EX.rnAns[sel.ci]||'');
+  let p = (cur && !cur.bad && !cur.cad) ? cur : null;
+  if (part==='num'){ const m = val.match(/^([IViv]+)(°?)$/); p = {num:m[1], qual:m[2], fig:'', sec:null, ext:null}; }
+  else if (!p) return;
+  else if (part==='fig'){ p.fig = val; p.ext = null; }
+  else if (part==='sec'){ p.num = 'V'; p.qual = ''; p.sec = val===p.sec ? null : val; }
+  else if (part==='ext'){ p.ext = p.ext===val ? null : val; if (p.ext) p.fig = ''; }
+  // bank fills in the seventh-chord quality symbol for diminished triads
+  if (!p.sec){
+    const d = (EX.key.minor?BASE_MIN:BASE_MAJ).indexOf(p.num);
+    if (d>=0 && triadDim(EX.key,d)){
+      p.qual = SEV_FIGS.includes(p.fig) ? chordQual(EX.key, {deg:d, sev:true, inv:0, sec:null}) : '°';
+    }
+  }
+  bankSet(p.num + p.qual + p.fig + (p.ext||'') + (p.sec ? '/'+p.sec : ''), false);
+}
+function figHTML(f){ return f.length>=2 ? `<span class="stk"><span>${f[0]}</span><span>${f.slice(1)}</span></span>` : f ? `<sup>${f}</sup>` : ''; }
+function buildRN(){
+  const area = document.getElementById('rnArea');
+  area.innerHTML = '';
+  const hint = document.getElementById('rnHint');
+  hint.textContent = '';
+  if (EX.mode==='rn') return;
+  if (EX.ha==='type'){
+    hint.textContent = 'Type the analysis in the boxes under the staff, like I, V6, ii65, I64, V7/V, viio7, iiø7 (or ii%7), V4-3. Enter moves to the next box.';
+    return;
+  }
+  const key = EX.key;
+  const row = (label) => { const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '8px';
+    r.innerHTML = `<span class="lbl">${label}</span>`; area.appendChild(r); return r; };
+  const btn = (r, html, fn, data) => { const b = document.createElement('button'); b.className = 'rnbtn'; b.innerHTML = html; b.onclick = fn; if (data) b.dataset.rn = data; r.appendChild(b); return b; };
+  if (simpleBank()){
+    const r0 = row('Analysis');
+    for (let d=0; d<7; d++) btn(r0, numeral(key,d), () => bankSet(numeral(key,d), true), numeral(key,d));
+    btn(r0, 'Clear', () => bankSet('', false)).style.fontFamily = 'inherit';
+    if (S.inv){
+      const r1 = row('');
+      for (let d=0; d<7; d++) btn(r1, numeral(key,d)+'<sup>6</sup>', () => bankSet(numeral(key,d)+'6', true), numeral(key,d)+'6');
+    }
+    return;
+  }
+  const r0 = row('Numeral');
+  for (let d=0; d<7; d++) btn(r0, numeral(key,d), () => bankCompose('num', numeral(key,d)));
+  const r1 = row('Figure');
+  const figs = ['', '6'];
+  if (S.cad64 || S.pass64) figs.push('64');
+  if (S.sev.V || S.sev.ii || S.sev.vii || S.p87) figs.push('7','65','43','42');
+  figs.forEach(f => btn(r1, f ? figHTML(f) : '<span style="font-size:.8em">root</span>', () => bankCompose('fig', f)));
+  if (S.sec && EX.mode!=='rn'){
+    const r2 = row('Applied');
+    const targets = key.minor ? [4,3,5,2] : [4,1,3,5,2];
+    targets.forEach(t => btn(r2, 'V/' + baseNum(key,t), () => bankCompose('sec', baseNum(key,t))));
+  }
+  if (S.sus || S.p87){
+    const r3 = row('Motion');
+    if (S.sus) btn(r3, '4–3', () => bankCompose('ext','4-3'));
+    if (S.p87) btn(r3, '8–7', () => bankCompose('ext','8-7'));
+  }
+  const r4 = row('');
+  const c = document.createElement('button'); c.textContent = 'Clear'; c.onclick = () => bankSet('', false); r4.appendChild(c);
+  const n = document.createElement('button'); n.textContent = 'Next chord ▶'; n.onclick = () => nav(1); r4.appendChild(n);
+}
+function updateToolbar(){
+  document.querySelectorAll('[data-voice]').forEach(b => {
+    const v = +b.dataset.voice;
+    b.style.display = EX.given.some(g => !g[v]) ? '' : 'none';
+    b.classList.toggle('on', sel.v===v);
+  });
+  document.querySelectorAll('#toolbar button, #rnArea button').forEach(b => { if (!b.dataset.nav) b.disabled = showModel; });
+  document.getElementById('modelBtn').textContent = showModel ? 'Hide model answer' : 'Show model answer';
+  document.querySelectorAll('#rnArea [data-rn]').forEach(b => b.classList.toggle('on', EX.rnAns[sel.ci]===b.dataset.rn));
+}
+
+/* ================= Grading ================= */
+function fullVoicing(ci){ return [0,1,2,3].map(v => {
+  const n = EX.given[ci][v] ? EX.model[ci][v] : EX.notes[ci][v];
+  return n ? Object.assign({m:midi(n)}, n) : null;
+}); }
+
+function grade(){
+  const key = EX.key, N = EX.prog.length;
+  const issues = [], bad = new Set();
+  const chordOk = new Array(N).fill(undefined), rnOk = new Array(N).fill(undefined);
+  const conn = new Array(N-1).fill(null);
+  const where1 = ci => 'Chord ' + (ci+1);
+  const add = (where, msg, notes, cat, sev='error', at=null) => {
+    issues.push({where, msg, cat, sev, ci: at!=null ? at : notes.length ? notes[0][0] : null});
+    if (sev==='error') notes.forEach(([ci,v]) => { if (editable(ci,v)) bad.add(ci+':'+v); });
+  };
+  const V = range(0,N).map(fullVoicing);
+
+  for (let ci=0; ci<N; ci++){
+    if (![0,1,2,3].some(v=>editable(ci,v))) continue;
+    const c = EX.prog[ci], v = V[ci], info = chordInfo(key,c), tones = info.tones;
+    let ok = true;
+    const missing = [0,1,2,3].filter(i=>!v[i]);
+    if (missing.length){ add(where1(ci), 'Missing ' + missing.map(i=>VOICE_NAMES[i]).join(' and ') + '.', [[ci,missing[0]]], 'missing'); ok = false; }
+    const cnt = [0,0,0,0];
+    let allIn = true;
+    for (let i=0;i<4;i++){
+      const n = v[i]; if (!n) continue;
+      const t = tIdx(info,n);
+      if (t>=0){ cnt[t]++; continue; }
+      allIn = false; ok = false;
+      const sl = tones.find(tt => tt.l===n.d%7);
+      const isLTtone = sl && info.lt.some(x=>x.idx===sl.idx);
+      const lab = EX.mode==='rn' ? rnString(key,c) : 'the chord';
+      if (sl) add(where1(ci), `${cap(VOICE_NAMES[i])}: ${nName(n)} should be ${noteName(sl.l,sl.a)}` +
+                  (isLTtone ? (c.sec!=null ? ' (the leading tone of the applied chord).' : key.minor ? ' (raise the leading tone in minor).' : '.') : '.'), [[ci,i]], 'wrongNote');
+      else add(where1(ci), `${cap(VOICE_NAMES[i])}: ${nName(n)} is not in ${lab} (${spellChord(key,c)}).`, [[ci,i]], 'wrongNote');
+    }
+    if (allIn && !missing.length){
+      const inv = c.inv||0;
+      if (!cnt[0]){ add(where1(ci), 'Incomplete chord: no root.', [[ci,1]], 'incomplete'); ok=false; }
+      if (!cnt[1]){ add(where1(ci), `Incomplete chord: no ${tones[1].role==='4' ? 'suspended 4th' : 'third'}.`, [[ci,1]], 'incomplete'); ok=false; }
+      if (tones.length===4){
+        if (!cnt[3]){ add(where1(ci), 'Incomplete chord: no seventh.', [[ci,1]], 'incomplete'); ok=false; }
+        if (!cnt[2] && !(inv===0 && cnt[0]===2)){ add(where1(ci), 'Incomplete seventh chord: leave out the fifth only in root position, with the root doubled.', [[ci,1]], 'incomplete'); ok=false; }
+      } else if (!cnt[2] && !(inv===0 && cnt[0]===3 && !c.kind)){
+        add(where1(ci), 'Incomplete chord: no fifth. Leave out the fifth only in root position, with the root tripled.', [[ci,1]], 'incomplete'); ok=false;
+      }
+      info.lt.forEach(L => { if (cnt[L.idx]>1){
+        add(where1(ci), `Doubled leading tone (${noteName(tones[L.idx].l,tones[L.idx].a)}).`, [0,1,2,3].filter(i=>tIdx(info,v[i])===L.idx).map(i=>[ci,i]), 'doubledLT'); ok=false; } });
+      if (info.sevIdx>=0 && cnt[3]>1){ add(where1(ci), 'Doubled chordal seventh.', [0,1,2,3].filter(i=>tIdx(info,v[i])===3).map(i=>[ci,i]), 'doubled7'); ok=false; }
+      if (tones.length===3 && inv===2 && cnt[2]<2){ add(where1(ci), `In a 6/4 chord, double the bass (${noteName(tones[2].l,tones[2].a)}).`, [[ci,3]], 'doubling'); ok=false; }
+      const majTriad = c.sec==null && (key.minor ? [2,4,5] : [0,3,4]).includes(c.deg);
+      const deceptive = c.deg===5 && ci>0 && EX.prog[ci-1].deg===4 && EX.prog[ci-1].sec==null;
+      if (tones.length===3 && inv===0 && cnt[1]===2 && majTriad && c.deg!==4 && !deceptive)
+        add(where1(ci), 'Doubled third in a root-position major triad. Doubling the root is usually better.', [], 'doubling', 'note', ci);
+    }
+    if (EX.mode==='rn' && v[3] && editable(ci,3)){
+      const bt = tIdx(info, v[3]);
+      if (bt>=0 && bt!==(c.inv||0)){
+        const want = tones[c.inv||0];
+        add(where1(ci), `Bass should be ${noteName(want.l,want.a)} for ${INV_NAME[c.inv||0]}.`, [[ci,3]], 'bass'); ok = false;
+      }
+    }
+    [[0,1],[1,2],[2,3]].forEach(([a,b]) => {
+      if (!v[a] || !v[b]) return;
+      if (v[a].m < v[b].m){ add(where1(ci), `Voice crossing: ${VOICE_NAMES[a]} is below ${VOICE_NAMES[b]}.`, [[ci,a],[ci,b]], 'crossing'); ok=false; }
+      else if (b<3 && v[a].m - v[b].m > 12){ add(where1(ci), `Spacing: more than an octave between ${VOICE_NAMES[a]} and ${VOICE_NAMES[b]}.`, [[ci,a],[ci,b]], 'spacing'); ok=false; }
+    });
+    for (let i=0;i<4;i++){
+      if (!v[i] || !editable(ci,i)) continue;
+      if (v[i].m < OK_RANGE[i][0] || v[i].m > OK_RANGE[i][1]){
+        add(where1(ci), `${cap(VOICE_NAMES[i])} ${nNameOct(v[i])} is out of range (${RANGE_TXT[i]}).`, [[ci,i]], 'range'); ok=false;
+      }
+    }
+    chordOk[ci] = ok;
+  }
+
+  for (let ci=0; ci<N-1; ci++){
+    const v1 = V[ci], v2 = V[ci+1];
+    if (![0,1,2,3].some(v => editable(ci,v) || editable(ci+1,v))) continue;
+    const w = `Chords ${ci+1}–${ci+2}`;
+    if (v1.some(x=>!x) || v2.some(x=>!x)){ conn[ci] = {errors:2, incomplete:true}; continue; }
+    const c1 = EX.prog[ci], c2 = EX.prog[ci+1];
+    let errs = 0;
+    const err = (msg, notes, cat) => { errs++; add(w, msg, notes, cat); };
+    for (let i=0;i<4;i++) for (let j=i+1;j<4;j++){
+      const p = parallelType(v1[i],v1[j],v2[i],v2[j]);
+      if (p) err(`${p.contrary ? 'Consecutive '+p.t+' by contrary motion' : 'Parallel '+p.t} between ${VOICE_NAMES[i]} and ${VOICE_NAMES[j]}.`,
+                 [[ci,i],[ci,j],[ci+1,i],[ci+1,j]], p.t==='5ths' ? 'par5' : 'par8');
+    }
+    const h = hiddenOuter(v1,v2);
+    if (h) err(`Direct (hidden) ${h} in the outer voices: soprano leaps into it in similar motion.`, [[ci+1,0],[ci+1,3]], 'hidden');
+    overlapPairs(v1,v2).forEach(([a,b,dir]) => {
+      const mover = dir==='below' ? a : b, other = dir==='below' ? b : a;
+      err(`Voice overlap: ${VOICE_NAMES[mover]} moves ${dir} the previous ${VOICE_NAMES[other]} note.`, [[ci+1,mover]], 'overlap');
+    });
+    for (let i=0;i<4;i++){
+      const dm = v2[i].m - v1[i].m, dd = v2[i].d - v1[i].d, aug = augMelodic(dd,dm);
+      if (aug) err(`Melodic ${aug} in the ${VOICE_NAMES[i]} (${nName(v1[i])}–${nName(v2[i])}).`, [[ci,i],[ci+1,i]], 'aug');
+      else if (Math.abs(dm) > 12) err(`Leap larger than an octave in the ${VOICE_NAMES[i]}.`, [[ci+1,i]], 'leap');
+      else if ((i===1||i===2) && Math.abs(dm) > 7) add(w, `Large leap in the ${VOICE_NAMES[i]}. Inner voices usually move by step or common tone.`, [], 'leap', 'note', ci);
+    }
+    ltProblems(key,c1,v1,c2,v2).forEach(p => {
+      if (p.kind==='frustrated') return;
+      const outer = p.i===0 || p.i===3;
+      err(`Leading tone ${p.sec ? 'of the applied chord ' : ''}in the ${VOICE_NAMES[p.i]} does not resolve up by half step` +
+          (outer || p.sec ? '.' : ' (in V–I an inner voice may drop to the fifth instead).'), [[ci,p.i],[ci+1,p.i]], 'lt');
+    });
+    seventhProblems(key,c1,v1,c2,v2).forEach(p =>
+      err(`Chordal seventh (${nName(v1[p.i])}) in the ${VOICE_NAMES[p.i]} does not resolve down by step.`, [[ci,p.i],[ci+1,p.i]], 'seventh'));
+    nctProblems(key,c1,v1,c2,v2).forEach(p => {
+      if (p.type==='prep') err(`Suspension not prepared: the ${VOICE_NAMES[p.i]} should hold its note from the previous chord into the 4.`, [[ci,p.i],[ci+1,p.i]], 'nct');
+      else if (p.type==='sus') err(`The 4 in the ${VOICE_NAMES[p.i]} should resolve down by step to the 3.`, [[ci,p.i],[ci+1,p.i]], 'nct');
+      else if (p.type==='p87') err(`The 7 should come from the 8 (an octave above the bass) moving down by step in the same voice.`, [[ci,p.i],[ci+1,p.i]], 'nct');
+      else add(w, `The ${VOICE_NAMES[p.i]} usually holds while the ${c2.kind==='sus'?'4–3':'8–7'} happens.`, [], 'nct', 'note', ci);
+    });
+    conn[ci] = {errors: errs};
+  }
+
+  if (EX.mode!=='rn'){
+    for (let ci=0; ci<N; ci++){
+      const c = EX.prog[ci], a = EX.rnAns[ci], r = rnCheck(key, c, a);
+      if (c.link==='b' && !(a||'').trim()) continue;
+      rnOk[ci] = r==='ok';
+      if (r==='ok') continue;
+      if (r==='blank') add(where1(ci), 'Missing Roman numeral.', [], 'rn', 'error', ci);
+      else if (r==='bad') add(where1(ci), `Couldn't read “${a}”. Use forms like V6, ii65, I64, V7/V, viio7.`, [], 'rn', 'error', ci);
+      else if (r==='inv') add(where1(ci), `The numeral in “${a}” is right, but check the figure (inversion or seventh).`, [], 'rn', 'error', ci);
+      else add(where1(ci), `Roman numeral “${a}” is not correct here.`, [], 'rn', 'error', ci);
+    }
+  }
+
+  const chordPts = chordOk.filter(x=>x===true).length, chordMax = chordOk.filter(x=>x!==undefined).length;
+  const vlMax = conn.filter(x=>x).length * 2;
+  const vlPts = conn.reduce((s,x)=> s + (x ? Math.max(0, 2 - x.errors) : 0), 0);
+  const rnPts = rnOk.filter(x=>x===true).length;
+  const rnMax = EX.mode==='rn' ? 0 : EX.prog.filter(c=>c.link!=='b').length + rnOk.filter((x,i)=>x!==undefined && EX.prog[i].link==='b').length;
+  issues.sort((a,b) => (a.ci??99) - (b.ci??99) || (a.sev==='note') - (b.sev==='note'));
+  return {issues, bad, chordOk, rnOk, conn, chordPts, chordMax, vlPts, vlMax, rnPts, rnMax,
+          score: chordPts+vlPts+rnPts, max: chordMax+vlMax+rnMax};
+}
+
+const CAT_LABEL = {missing:'missing notes', wrongNote:'wrong notes', incomplete:'incomplete chords', doubledLT:'doubled leading tone',
+  doubled7:'doubled seventh', doubling:'doubling', bass:'wrong bass/inversion', crossing:'voice crossing', spacing:'spacing', range:'range',
+  par5:'parallel 5ths', par8:'parallel octaves', hidden:'direct 5ths/8ves', overlap:'voice overlap', aug:'augmented melodic intervals',
+  leap:'large leaps', lt:'unresolved leading tone', seventh:'unresolved sevenths', nct:'suspensions / 8–7', rn:'Roman numerals'};
+const MODE_NAME = {sb:'Warm-up (figured bass + soprano)', fb:'AP Q5 (figured bass)', rn:'AP Q6 (Roman numerals)'};
+
+function doCheck(){
+  if (showModel){ showModel = false; }
+  result = grade();
+  if (!EX.recorded){
+    EX.recorded = true;
+    const cats = {};
+    result.issues.filter(i=>i.sev==='error').forEach(i => cats[i.cat] = (cats[i.cat]||0)+1);
+    session.push({key:EX.key.label, mode:EX.mode, score:result.score, max:result.max, cats, viewed:EX.viewedModel});
+    updateSession();
+  }
+  draw(); renderFeedback();
+}
+function renderFeedback(){
+  const fb = document.getElementById('feedback');
+  if (!result){ fb.innerHTML = ''; return; }
+  const r = result, pct = r.max ? Math.round(100*r.score/r.max) : 0;
+  const parts = [];
+  if (r.rnMax) parts.push(`Roman numerals ${r.rnPts}/${r.rnMax}`);
+  parts.push(`Chord spelling ${r.chordPts}/${r.chordMax}`, `Voice leading ${r.vlPts}/${r.vlMax}`);
+  let html = `<div class="scoreline">Score: ${r.score} / ${r.max} (${pct}%)</div><div class="breakdown">${parts.join(' · ')}</div><ul class="issues">`;
+  if (!r.issues.some(i=>i.sev==='error')) html += `<li class="good">No errors found.</li>`;
+  r.issues.forEach((it,idx) => { html += `<li class="${it.sev==='note'?'note':''}" data-i="${idx}"><span class="where">${it.where}</span>${it.msg}</li>`; });
+  const inc = r.conn.map((c,i)=>c&&c.incomplete?i:-1).filter(i=>i>=0);
+  if (inc.length) html += `<li class="note">Voice leading not checked where notes are missing (${inc.map(i=>`${i+1}–${i+2}`).join(', ')}).</li>`;
+  fb.innerHTML = html + '</ul>';
+  fb.querySelectorAll('li[data-i]').forEach(li => li.onclick = () => { const it = r.issues[+li.dataset.i]; if (it.ci!=null){ sel.ci = it.ci; draw(); } });
+}
+function updateSession(){
+  const el = document.getElementById('sessionText');
+  if (!session.length){ el.textContent = 'No exercises checked yet.'; return; }
+  const tot = session.reduce((s,x)=>s+x.score,0), max = session.reduce((s,x)=>s+x.max,0);
+  el.textContent = `Exercises checked: ${session.length} · First-try average: ${Math.round(100*tot/max)}%`;
+}
+function settingsSummary(){
+  const extra = [];
+  if (S.inv) extra.push('first inversions');
+  if (S.cad64) extra.push('cadential 6/4');
+  if (S.pass64) extra.push('passing 6/4');
+  const sv = ['V','ii','vii'].filter(k=>S.sev[k]); if (sv.length) extra.push('sevenths: '+sv.join(', '));
+  if (S.sec) extra.push('secondary dominants');
+  if (S.sus) extra.push('4–3');
+  if (S.p87) extra.push('8–7');
+  const pl = (list, sel) => list.filter(([k])=>sel.includes(k)).map(x=>x[1]).join(' ') || 'none';
+  extra.push(`steps: ${pl(STEP_LIST,S.stepP)} (max ${S.stepMax})`, `3rds: ${pl(THIRD_LIST,S.thirdP)}`);
+  extra.push('cadences: ' + (['pac','iac','hc','dc'].filter(k=>S.cad[k]).map(k=>k.toUpperCase()).join(' ') || 'PAC'));
+  return `${S.keys==='both'?'major & minor':S.keys==='min'?'minor':'major'} keys up to ${S.acc} ♯/♭, ${S.n} chords, chords ${S.chords.map(d=>BASE_MAJ[d]).join(' ')}` +
+         (extra.length ? ', ' + extra.join(', ') : '') + (S.mode!=='rn' ? `, analysis by ${S.ha[S.mode]==='type'?'typing':'answer bank'}` : '');
+}
+function shareText(){
+  const lines = ['Part Writing — score report', `Mode: ${MODE_NAME[S.mode]}`, `Settings: ${settingsSummary()}`];
+  if (!session.length){ lines.push('No exercises checked yet.'); return lines.join('\n'); }
+  const tot = session.reduce((s,x)=>s+x.score,0), max = session.reduce((s,x)=>s+x.max,0);
+  lines.push(`Exercises: ${session.length} · First-try average: ${Math.round(100*tot/max)}%`);
+  session.forEach((x,i) => lines.push(`${i+1}. ${x.key} — ${x.score}/${x.max}${x.mode!==S.mode?' ('+MODE_NAME[x.mode]+')':''}${x.viewed?' (viewed model first)':''}`));
+  const cats = {};
+  session.forEach(x => Object.entries(x.cats).forEach(([k,n]) => cats[k]=(cats[k]||0)+n));
+  const top = Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,4);
+  if (top.length) lines.push('Most frequent errors: ' + top.map(([k,n])=>`${CAT_LABEL[k]||k} (${n})`).join(', '));
+  return lines.join('\n');
+}
+async function share(){
+  const text = shareText();
+  if (navigator.share){ try { await navigator.share({title:'Part Writing score', text}); return; } catch(e){ if (e.name==='AbortError') return; } }
+  copy(text, 'Score copied to clipboard');
+}
+function copy(text, msg){
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast(msg), () => toast('Copy was blocked here'));
+}
+function toast(msg){
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+/* ================= Audio ================= */
+let actx = null, master = null, playTimers = [];
+function audio(){
+  if (!actx){
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    const lp = actx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 3200;
+    master = actx.createGain(); master.gain.value = 0.5;
+    master.connect(lp); lp.connect(actx.destination);
+  }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function pianoNote(m, t, dur, vel){
+  const a = audio(), f = 440*Math.pow(2,(m-69)/12), g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vel, t+0.008);
+  g.gain.exponentialRampToValueAtTime(vel*0.4, t+0.25);
+  g.gain.exponentialRampToValueAtTime(vel*0.2, t+dur);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur+0.35);
+  g.connect(master);
+  [[1,'triangle',1],[2,'sine',0.35],[3,'sine',0.12],[4,'sine',0.05]].forEach(([h,type,amp]) => {
+    const o = a.createOscillator(), og = a.createGain();
+    o.type = type; o.frequency.value = f*h; og.gain.value = amp;
+    o.connect(og); og.connect(g); o.start(t); o.stop(t+dur+0.4);
+  });
+}
+function blip(n){ try { const a = audio(); pianoNote(midi(n), a.currentTime+0.01, 0.35, 0.22); } catch(e){} }
+function stopPlay(){ playTimers.forEach(clearTimeout); playTimers = []; playIdx = -1; document.getElementById('playBtn').textContent='▶ Play'; }
+function play(){
+  if (playTimers.length){ stopPlay(); draw(); return; }
+  const a = audio(), t0 = a.currentTime + 0.08, q = 0.72, N = EX.prog.length;
+  document.getElementById('playBtn').textContent = '■ Stop';
+  for (let ci=0; ci<N; ci++){
+    const t = t0 + ci*q;
+    for (let v=0; v<4; v++){
+      const n = noteAt(ci,v); if (!n) continue;
+      const tiedIn = EX.prog[ci].link==='b' && noteAt(ci-1,v) && noteAt(ci-1,v).d===n.d && noteAt(ci-1,v).a===n.a;
+      if (tiedIn) continue;
+      const nx = noteAt(ci+1,v);
+      const tiedOut = ci<N-1 && EX.prog[ci+1].link==='b' && nx && nx.d===n.d && nx.a===n.a;
+      const dur = ci===N-1 ? 1.8 : (tiedOut ? (ci+1===N-1 ? 1.8+q : 2*q*0.97) : q*0.95);
+      pianoNote(midi(n), t, dur, 0.13);
+    }
+    playTimers.push(setTimeout(() => { playIdx = ci; draw(); }, (t - a.currentTime)*1000));
+  }
+  playTimers.push(setTimeout(() => { stopPlay(); draw(); }, (t0 + (N-1)*q + 1.9 - a.currentTime)*1000));
+}
+
+/* ================= Model / clear / new ================= */
+function toggleModel(){ showModel = !showModel; if (showModel) EX.viewedModel = true; draw(); }
+function clearWork(){
+  const btn = document.getElementById('clearBtn');
+  if (!btn.dataset.armed){
+    btn.dataset.armed = '1'; btn.textContent = 'Tap again to clear';
+    setTimeout(() => { delete btn.dataset.armed; btn.textContent = 'Clear my work'; }, 2500);
+    return;
+  }
+  delete btn.dataset.armed; btn.textContent = 'Clear my work';
+  EX.notes = EX.prog.map(()=>[null,null,null,null]);
+  EX.rnAns = EX.prog.map(()=>'');
+  document.getElementById('rnLayer')._ex = null;
+  result = null; showModel = false; renderFeedback(); draw();
+}
+function start(){
+  stopPlay();
+  EX = newExercise();
+  if (!EX){ document.getElementById('prompt').textContent = 'Could not build an exercise with these settings. Try allowing more chords or root motions.'; document.getElementById('score').innerHTML=''; return; }
+  showModel = false; result = null;
+  const firstEditable = EX.given.findIndex(g => g.some(x=>!x));
+  sel = {ci: Math.max(0, firstEditable), v: EX.mode==='sb' ? 1 : 0};
+  voiceLocked = false;
+  const subs = {sb:'Warm-up: figured bass + soprano', fb:'AP Q5: figured bass', rn:'AP Q6: Roman numerals'};
+  document.getElementById('subtitle').textContent = subs[EX.mode];
+  const what = {
+    sb:'The bass, figures and soprano are given. Write the <b>alto and tenor</b>, then the Roman numerals.',
+    fb:'Realize the figured bass: write the <b>soprano, alto and tenor</b>, then the Roman numerals.',
+    rn:'Write <b>all four voices</b> for the Roman numerals given.'}[EX.mode];
+  document.getElementById('prompt').innerHTML = `Key: <b>${EX.key.label}</b>. ${what}` + (S.first ? ' The first chord is given — continue from its spacing.' : '');
+  const staffTxt = {sb:'treble = alto, bass = tenor', fb:'treble = soprano/alto, bass = tenor', rn:'treble = soprano/alto, bass = tenor/bass'}[EX.mode];
+  document.getElementById('hint').textContent =
+    `Point at the staff to preview, then click or tap to place (${staffTxt}). On a touch screen, slide your finger to adjust before lifting. ▲▼ and ♭♮♯ change the orange note. Keys: arrows, S/A/T, #, b, n, Delete.`;
+  document.getElementById('rnLayer')._ex = null;
+  buildRN(); renderFeedback(); draw();
+}
+
+/* ================= Settings dialog ================= */
+const dlg = document.getElementById('settingsDlg');
+let dlgHa = null;
+function openSettings(){
+  dlgHa = Object.assign({}, S.ha);
+  document.querySelectorAll('input[name=mode]').forEach(r => r.checked = r.value===S.mode);
+  syncHa(S.mode);
+  document.querySelectorAll('input[name=keys]').forEach(r => r.checked = r.value===S.keys);
+  document.getElementById('setAcc').value = S.acc;
+  const sn = document.getElementById('setN'); sn.innerHTML = '';
+  for (let i=4;i<=12;i++) sn.add(new Option(i, i));
+  sn.value = S.n;
+  document.getElementById('setTs').value = S.ts;
+  const cs = document.getElementById('chordSet');
+  cs.querySelectorAll('label').forEach(l=>l.remove());
+  for (let d=0; d<7; d++){
+    const l = document.createElement('label');
+    l.innerHTML = `<input type="checkbox" data-deg="${d}" ${S.chords.includes(d)?'checked':''} ${d===0||d===4?'disabled':''}> ${NUM_LABEL(d)}`;
+    cs.appendChild(l);
+  }
+  const st = document.getElementById('secTargets'); st.innerHTML = '';
+  [[4,'V/V'],[1,'V/ii'],[2,'V/iii · V/III'],[3,'V/IV · V/iv'],[5,'V/vi · V/VI']].forEach(([d,lab]) => {
+    const l = document.createElement('label');
+    l.innerHTML = `<input type="checkbox" data-sec="${d}" ${S.secT.includes(d)?'checked':''}> ${lab}`;
+    st.appendChild(l);
+  });
+  const ck = (id,v) => document.getElementById(id).checked = v;
+  ck('setInv',S.inv); ck('setFirst',S.first);
+  ck('cadPac',S.cad.pac); ck('cadIac',S.cad.iac); ck('cadHc',S.cad.hc); ck('cadDc',S.cad.dc);
+  document.getElementById('setStepMax').value = S.stepMax;
+  const mk = (el, list, sel, attr) => { const host = document.getElementById(el); host.innerHTML = '';
+    list.forEach(([k,lab]) => { const l = document.createElement('label'); l.innerHTML = `<input type="checkbox" data-${attr}="${k}" ${sel.includes(k)?'checked':''}> ${lab}`; host.appendChild(l); }); };
+  mk('stepSet', STEP_LIST, S.stepP, 'sp');
+  mk('thirdSet', THIRD_LIST, S.thirdP, 'tp');
+  ck('setCad',S.cad64); ck('setPass',S.pass64); ck('set7V',S.sev.V); ck('set7ii',S.sev.ii); ck('set7vii',S.sev.vii);
+  ck('setSec',S.sec); ck('setSus',S.sus); ck('setP87',S.p87);
+  dlg.showModal();
+}
+function NUM_LABEL(d){ const a = ['I','ii','iii','IV','V','vi','vii°'][d], b = ['i','ii°','III','iv','V','VI','vii°'][d]; return a===b ? a : a+' / '+b; }
+function syncHa(mode){
+  document.getElementById('haSet').style.display = mode==='rn' ? 'none' : '';
+  if (mode!=='rn') document.querySelectorAll('input[name=ha]').forEach(r => r.checked = r.value===dlgHa[mode]);
+}
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => syncHa(r.value)));
+document.querySelectorAll('input[name=ha]').forEach(r => r.addEventListener('change', () => {
+  const m = document.querySelector('input[name=mode]:checked').value; if (m!=='rn') dlgHa[m] = r.value; }));
+function readSettings(){
+  const g = id => document.getElementById(id).checked;
+  const s = JSON.parse(JSON.stringify(S));
+  s.mode = document.querySelector('input[name=mode]:checked').value;
+  s.ha = Object.assign({}, dlgHa);
+  s.keys = document.querySelector('input[name=keys]:checked').value;
+  s.acc = +document.getElementById('setAcc').value;
+  s.n = +document.getElementById('setN').value;
+  s.ts = +document.getElementById('setTs').value;
+  s.chords = Array.from(new Set([0,4].concat([...document.querySelectorAll('#chordSet input:checked')].map(i=>+i.dataset.deg)))).sort();
+  s.secT = [...document.querySelectorAll('#secTargets input:checked')].map(i=>+i.dataset.sec);
+  s.stepP = [...document.querySelectorAll('#stepSet input:checked')].map(i=>i.dataset.sp);
+  s.thirdP = [...document.querySelectorAll('#thirdSet input:checked')].map(i=>i.dataset.tp);
+  s.stepMax = +document.getElementById('setStepMax').value;
+  s.cad = {pac:g('cadPac'), iac:g('cadIac'), hc:g('cadHc'), dc:g('cadDc')};
+  Object.assign(s, {inv:g('setInv'), first:g('setFirst'), cad64:g('setCad'), pass64:g('setPass'),
+    sev:{V:g('set7V'), ii:g('set7ii'), vii:g('set7vii')}, sec:g('setSec'), sus:g('setSus'), p87:g('setP87')});
+  return s;
+}
+
+/* ================= Wiring ================= */
+const scoreEl = document.getElementById('score');
+scoreEl.addEventListener('pointerdown', onDown);
+scoreEl.addEventListener('pointermove', onMove);
+scoreEl.addEventListener('pointerup', onUp);
+scoreEl.addEventListener('pointercancel', () => { pending = null; if (LAYOUT) LAYOUT.preview.innerHTML = ''; });
+scoreEl.addEventListener('pointerleave', () => { if (!pending && LAYOUT) LAYOUT.preview.innerHTML = ''; });
+document.querySelectorAll('[data-voice]').forEach(b => b.onclick = () => selectVoice(+b.dataset.voice));
+document.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => setAcc(+b.dataset.acc));
+document.querySelectorAll('[data-move]').forEach(b => b.onclick = () => moveSel(+b.dataset.move));
+document.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => nav(+b.dataset.nav));
+document.getElementById('delBtn').onclick = eraseSel;
+document.getElementById('checkBtn').onclick = doCheck;
+document.getElementById('playBtn').onclick = play;
+document.getElementById('modelBtn').onclick = toggleModel;
+document.getElementById('clearBtn').onclick = clearWork;
+document.getElementById('newBtn').onclick = start;
+document.getElementById('shareBtn').onclick = share;
+document.getElementById('settingsBtn').onclick = openSettings;
+document.getElementById('cancelBtn').onclick = () => dlg.close();
+document.getElementById('applyBtn').onclick = () => { S = readSettings(); saveSettings(); dlg.close(); start(); };
+document.getElementById('linkBtn').onclick = () => copy(settingsURL(readSettings()), 'Link copied');
+document.addEventListener('keydown', e => {
+  if (!EX || dlg.open || e.target.tagName==='INPUT' || e.target.tagName==='SELECT') return;
+  const k = e.key;
+  if (k==='ArrowUp'){ moveSel(1); e.preventDefault(); }
+  else if (k==='ArrowDown'){ moveSel(-1); e.preventDefault(); }
+  else if (k==='ArrowLeft'){ nav(-1); e.preventDefault(); }
+  else if (k==='ArrowRight'){ nav(1); e.preventDefault(); }
+  else if (k==='#') setAcc(1);
+  else if (k==='b') setAcc(-1);
+  else if (k==='n') setAcc(0);
+  else if (k==='Delete' || k==='Backspace'){ eraseSel(); e.preventDefault(); }
+  else if (/^[sat]$/i.test(k)){ const v = 'sat'.indexOf(k.toLowerCase()); if (EX.given.some(g=>!g[v])) selectVoice(v); }
+});
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(()=>EX && draw(), 150); });
+
+start();
+</script>
+</body>
+</html>
