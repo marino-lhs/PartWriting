@@ -489,7 +489,10 @@ function buildCore(key, len, pool, strict){
     if (S.pass64 && S.inv && prev.deg===0 && prev.inv<2 && room>=2)
       cands.push({unit:[{deg:4, inv:2, kind:'pass64'}, {deg:0, inv:1-prev.inv}], w:1.1});
     if (!cands.length) return null;
-    cands.forEach(c => { if (same(c.unit[0], prev2)) c.w *= strict ? 0.03 : 0.3; });
+    cands.forEach(c => {
+      if (same(c.unit[0], prev2)) c.w *= strict ? 0.03 : 0.3;
+      if (loopCount(core.concat(c.unit)) > loopCount(core)) c.w *= strict ? 0.01 : 0.2;
+    });
     const pick = weightedPick(cands).unit;
     if (!pick[0].kind && motionType(prev.deg, pick[0].deg)==='step') steps++;
     core.push(...pick);
@@ -537,6 +540,7 @@ function hasTonic(key, c){ return chordInfo(key,c).tones.some(t => t.l===key.sca
 
 function genProgression(key){
   const pool = chordPool(key), N = S.n;
+  let best = null;
   for (let tries=0; tries<1500; tries++){
     const strict = tries < 1000;
     const end = pickEnding();
@@ -558,11 +562,40 @@ function genProgression(key){
     if (!postProcess(key, prog)) continue;
     if (cad[0].kind==='sus' && !hasTonic(key, prog[prog.length - cad.length - 1])) continue;
     if (strict && prog.filter(c=>c.deg===0 && c.sec==null).length > Math.ceil(N/2)+1) continue;
+    const st = progStats(prog);
+    prog.returns = st.returns;
     prog.end = end; prog.iacInv = !!cad.inverted;
-    return prog;
+    const ok = st.loops===0 && st.repeats <= 1 && st.returns <= (recentReturns() ? 0 : 1);
+    if (ok) return prog;
+    // settings too narrow: keep the version with the fewest returns and repeats
+    const score = st.returns + st.repeats + st.loops*4;
+    if (!best || score < best.score) best = {prog, score};
   }
-  return null;
+  return best ? best.prog : null;
 }
+// repeats: same harmony twice in a row; returns: A–B–A with the same chord and inversion
+const hk = c => c.deg + '/' + (c.sec ?? '');
+// repeated 3-chord patterns (by harmony; inversion and added 7th ignored)
+function loopCount(prog){
+  const seen = new Set(); let n = 0;
+  for (let i=2;i<prog.length;i++){
+    if (prog[i].link==='b') continue;
+    const k = hk(prog[i-2]) + ' ' + hk(prog[i-1]) + ' ' + hk(prog[i]);
+    if (seen.has(k)) n++; else seen.add(k);
+  }
+  return n;
+}
+function progStats(prog){
+  let repeats = 0, returns = 0;
+  for (let i=1;i<prog.length;i++){
+    const a = prog[i-1], b = prog[i];
+    if (b.link!=='b' && sameHarm(a,b)) repeats++;
+    if (i>=2 && !b.kind && !prog[i-1].kind && !prog[i-2].kind && same(prog[i-2], b) && !sameHarm(prog[i-1], b)) returns++;
+  }
+  return {repeats, returns, loops: loopCount(prog)};
+}
+const returnHistory = [];
+const recentReturns = () => returnHistory.slice(-2).some(x => x > 0);
 function postProcess(key, prog){
   const n = prog.length;
   // secondary dominants
@@ -672,8 +705,9 @@ function enumerate(key, c, isFinal, sop){
   return out;
 }
 
+const held = (n1,n2) => mod(n2.m-n1.m,12)===0 && n1.d%7===n2.d%7;   // same note, or an octave leap
 function parallelType(a1,b1,a2,b2){
-  if (a1.m===a2.m && b1.m===b2.m) return null;
+  if (held(a1,a2) || held(b1,b2)) return null;
   const i1=a1.m-b1.m, i2=a2.m-b2.m, d1=a1.d-b1.d, d2=a2.d-b2.d;
   const p5 = (i,d) => mod(i,12)===7 && mod(d,7)===4;
   const p8 = (i,d) => mod(i,12)===0 && mod(d,7)===0;
@@ -686,6 +720,7 @@ function parallelType(a1,b1,a2,b2){
 }
 function hiddenOuter(v1,v2){
   const s1=v1[0], s2=v2[0], b1=v1[3], b2=v2[3];
+  if (held(s1,s2) || held(b1,b2)) return null;
   const ms = Math.sign(s2.m-s1.m), mb = Math.sign(b2.m-b1.m);
   if (!ms || ms!==mb || Math.abs(s2.m-s1.m)<=2) return null;
   const i = s2.m-b2.m, d = s2.d-b2.d;
@@ -782,6 +817,7 @@ function genTrans(key,c1,v1,c2,v2){
   if (c1.kind==='cad64' && v2[3].m!==v1[3].m) return Infinity;
   if ((c1.kind==='pass64' || c2.kind==='pass64') && (Math.abs(v2[3].m-v1[3].m)>2 || v2[3].m===v1[3].m)) return Infinity;
   const repeat = sameHarm(c1,c2) && (c1.inv||0)===(c2.inv||0);
+  if (sameHarm(c1,c2) && held(v1[0],v2[0])) return Infinity;
   for (let i=0;i<4;i++){
     const dm = v2[i].m-v1[i].m, dd = v2[i].d-v1[i].d, ad = Math.abs(dm);
     if (augMelodic(dd,dm) || ad>12) return Infinity;
@@ -791,6 +827,34 @@ function genTrans(key,c1,v1,c2,v2){
   }
   for (const p of ltProblems(key,c1,v1,c2,v2)){ if (p.kind==='error') return Infinity; cost += 2; }
   return cost + rnd()*3;
+}
+// soprano line quality: more distinct notes, a clear high point, few back-and-forth zigzags
+function sopranoScore(model){
+  const m = model.map(v => midi(v[0]));
+  let score = new Set(m).size * 2;
+  for (let i=2;i<m.length;i++){
+    if (m[i]===m[i-2] && m[i]!==m[i-1]) score -= 1.5;          // A–B–A
+    if (i>=3 && m[i]===m[i-2] && m[i-1]===m[i-3]) score -= 2;    // A–B–A–B
+  }
+  for (let i=1;i<m.length;i++) if (m[i]===m[i-1]) score -= 1;
+  const b = model.map(v => midi(v[3]));
+  const pat = (arr) => { const seen = new Set(); let n = 0;
+    for (let i=2;i<arr.length;i++){ const k = arr[i-2]+','+arr[i-1]+','+arr[i]; if (seen.has(k)) n++; else seen.add(k); } return n; };
+  score -= pat(m)*8 + pat(b)*4;
+  const hi = Math.max(...m);
+  if (m.filter(x=>x===hi).length===1) score += 2;                 // single climax
+  score += Math.min(Math.max(...m) - Math.min(...m), 9) * 0.3;    // some range
+  return score;
+}
+function bestRealization(key, prog){
+  let best = null, bs = -Infinity;
+  for (let k=0; k<14; k++){
+    const r = realize(key, prog);
+    if (!r) continue;
+    const sc = sopranoScore(r);
+    if (sc > bs){ bs = sc; best = r; }
+  }
+  return best;
 }
 function realize(key, prog){
   const sopEnd = prog.end==='iac' ? (prog.iacInv ? null : 'other') : prog.end==='pac' ? 'root' : null;
@@ -834,8 +898,9 @@ function newExercise(){
     const prog = genProgression(key);
     if (!prog) continue;
     prog.forEach(c => { c.inv = c.inv||0; c.sec = c.sec ?? null; c.kind = c.kind||null; c.link = c.link||null; c.sev = !!c.sev; });
-    const model = realize(key, prog);
+    const model = bestRealization(key, prog);
     if (!model) continue;
+    returnHistory.push(prog.returns||0);
     const given = prog.map((c,i) => [0,1,2,3].map(v =>
       (S.mode!=='rn' && v===3) || (S.mode==='sb' && v===0) || (S.first && i===0)));
     return {key, prog, model, given, mode:S.mode, ts:S.ts,
@@ -1330,6 +1395,8 @@ function grade(){
       if (p) err(`${p.contrary ? 'Consecutive '+p.t+' by contrary motion' : 'Parallel '+p.t} between ${VOICE_NAMES[i]} and ${VOICE_NAMES[j]}.`,
                  [[ci,i],[ci,j],[ci+1,i],[ci+1,j]], p.t==='5ths' ? 'par5' : 'par8');
     }
+    if (sameHarm(c1,c2) && c2.link!=='b' && editable(ci+1,0) && held(v1[0],v2[0]))
+      err('Repeated chord: the soprano should move to a different note.', [[ci+1,0]], 'repeat');
     const h = hiddenOuter(v1,v2);
     if (h) err(`Direct (hidden) ${h} in the outer voices: soprano leaps into it in similar motion.`, [[ci+1,0],[ci+1,3]], 'hidden');
     overlapPairs(v1,v2).forEach(([a,b,dir]) => {
@@ -1385,7 +1452,7 @@ function grade(){
 const CAT_LABEL = {missing:'missing notes', wrongNote:'wrong notes', incomplete:'incomplete chords', doubledLT:'doubled leading tone',
   doubled7:'doubled seventh', doubling:'doubling', bass:'wrong bass/inversion', crossing:'voice crossing', spacing:'spacing', range:'range',
   par5:'parallel 5ths', par8:'parallel octaves', hidden:'direct 5ths/8ves', overlap:'voice overlap', aug:'augmented melodic intervals',
-  leap:'large leaps', lt:'unresolved leading tone', seventh:'unresolved sevenths', nct:'suspensions / 8–7', rn:'Roman numerals'};
+  leap:'large leaps', lt:'unresolved leading tone', seventh:'unresolved sevenths', nct:'suspensions / 8–7', rn:'Roman numerals', repeat:'repeated chord, same soprano'};
 const MODE_NAME = {sb:'Warm-up (figured bass + soprano)', fb:'AP Q5 (figured bass)', rn:'AP Q6 (Roman numerals)'};
 
 function doCheck(){
